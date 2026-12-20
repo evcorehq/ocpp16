@@ -1,15 +1,18 @@
 ---
-name: OCPP spec compliance issue
-about: Something deviates from the OCPP spec (1.6, 2.0.1 or 2.1)
+name: OCPP 1.6 spec compliance issue
+about: The Central System does something the OCPP 1.6 spec does not allow
 labels: spec, bug
 ---
 
-# OCPP spec compliance issue
+# OCPP 1.6 spec compliance issue
+
+## Operation
+
+- Operation and direction: e.g. `BootNotification`, Request / Response
 
 ## Spec reference
 
-- OCPP version and edition:
-- Section, table, requirement id or errata item:
+- OCPP 1.6 Edition 2 section or errata item (e.g. 4.2, 3.8):
 - Exact requirement text (short excerpt):
 
 ## Current behavior
@@ -19,11 +22,11 @@ labels: spec, bug
 ## Minimal example
 
 ```go
-// Provide the message on the wire and the call that reproduces the issue.
+// Provide the messages and the call that reproduce the issue.
 ```
 
 ## Version
 
-- Module version or commit:
+- Module version (tag or commit):
 - Go version:
 - OS/arch:

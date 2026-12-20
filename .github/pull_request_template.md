@@ -14,9 +14,9 @@ Describe the change and why it is needed.
 - [ ] A new outside module is listed in the plan and named in the README
 - [ ] Open API or design points are marked "Proposal"
 
-## Spec (if applicable)
+## OCPP 1.6 compliance (if applicable)
 
-- Spec section, table or requirement id (for example OCPP-J 1.6 section 4.2,
-  OCPP 2.0.1 B01.FR.01):
+- Spec part (OCPP 1.6 Edition 2 section or errata item, or the operation and
+  Request/Response):
 - Expected behavior:
 - Actual behavior:

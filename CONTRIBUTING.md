@@ -24,13 +24,12 @@ the code needs it, and give the reason.
 
 ## What to include in PRs
 
-### OCPP compliance changes
+### OCPP 1.6 behaviour changes
 
-When you change how the code follows an OCPP rule, include:
+When you change what the Central System does for an operation, include:
 
-- The spec section, table, requirement id or errata item, or a short
-  excerpt.
-- The message on the wire that shows the problem, if there is one.
+- The OCPP 1.6 Edition 2 section or errata item, or a short excerpt.
+- The operation and whether it affects the Request, the Response or both.
 - A minimal failing test that shows the old behavior.
 - Updated tests that prove the new behavior.
 
