@@ -9,7 +9,7 @@
 // pgx is only the driver, behind database/sql. An embedder that does not
 // use PostgreSQL does not import this package.
 //
-// Proposal: every table of the OCPP 1.6 engine lives in the PostgreSQL
-// schema ocpp16, so the engines of OCPP 1.6, 2.0.1 and 2.1 share one
-// database without clashes.
+// Proposal (ADR 0027 in evcorehq/ocpp): every table of the OCPP 1.6 engine
+// lives in the PostgreSQL schema [Schema], so the engines of OCPP 1.6, 2.0.1
+// and 2.1 share one database without clashes.
 package postgres

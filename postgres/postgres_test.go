@@ -11,22 +11,28 @@ import (
 func TestMigrations(t *testing.T) {
 	t.Parallel()
 
-	names, err := fs.Glob(postgres.Migrations(), "migrations/*.up.sql")
+	migrations, err := postgres.Migrations()
+	if err != nil {
+		t.Fatalf("Migrations() error = %v", err)
+	}
+
+	names, err := fs.Glob(migrations, "*.up.sql")
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	first, ok := firstOf(names)
 	if !ok {
-		t.Fatal("Migrations() holds no migration")
+		t.Fatal("Migrations() holds no migration at its root")
 	}
 
-	text, err := fs.ReadFile(postgres.Migrations(), first)
+	text, err := fs.ReadFile(migrations, first)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if !strings.Contains(string(text), "CREATE SCHEMA IF NOT EXISTS ocpp16") {
+	want := "CREATE SCHEMA IF NOT EXISTS " + postgres.Schema
+	if !strings.Contains(string(text), want) {
 		t.Errorf("first migration %s does not create the schema", first)
 	}
 }
