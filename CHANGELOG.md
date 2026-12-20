@@ -28,3 +28,13 @@ with the section names of Conventional Changelog. The project follows
 - Rename the PostgreSQL test setting `DATABASE_URL` to
   `OCPP_DATABASE_URL` in the Makefile and CI, the name the other evcore
   repositories use.
+- Adopt the testing policy in [docs/testing.md](docs/testing.md): each test
+  file has one level (unit, functional or integration) set by its name and
+  build constraint. CI runs every level under `-race`, holds each package
+  to 70% coverage and checks the level of each test file. New `make`
+  targets: `check`, `test-unit`, `test-functional`, `test-integration`,
+  `test-coverage-html`, `lint-levels`. The `postgres`, `race`, `fuzz` and
+  `bench` build tags, `make test-postgres`, `make test-all` and the
+  "PostgreSQL 19 tests" CI job are gone: integration tests will start
+  PostgreSQL 19 with Testcontainers, through `testdb` of
+  `github.com/evcorehq/testkit`.

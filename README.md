@@ -111,6 +111,21 @@ The standard library comes first. This module uses only these modules:
 `ocpp16j` (OCPP-J 1.6) and `ocppcore` (session mechanics) join when the
 first code imports them.
 
+## Tests
+
+[docs/testing.md](docs/testing.md) is the testing policy: the test levels,
+what a change owes, and how to run each level. Unit tests are `*_test.go`,
+functional tests `*_functional_test.go`, integration tests
+`*_integration_test.go`; each file's build constraint matches its name.
+This repository has no integration test yet, so no test needs Docker.
+
+```sh
+make check          # Lint, unit, functional and integration tests, build
+make test-coverage  # Every level under -race, each package held to its floor
+```
+
+[AGENTS.md](AGENTS.md) lists every `make` target.
+
 ## Spec
 
 The OCPP 1.6 spec is in
@@ -121,7 +136,8 @@ OCPP-J 1.6 and the Security Whitepaper as parts at the end.
 
 - [pkg.go.dev](https://pkg.go.dev/github.com/evcorehq/ocpp16): the API
   reference and the runnable examples.
-- [docs/](docs/README.md): design notes and architecture decision records.
+- [docs/](docs/README.md): design notes, the testing policy and
+  architecture decision records.
 - [AGENTS.md](AGENTS.md): the commands and rules for people and coding
   agents who change this repository.
 
