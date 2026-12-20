@@ -29,6 +29,25 @@
 // The module holds no copy of a spec rule: each rule lives in the library of
 // the spec part that states it.
 //
+// # Packages
+//
+// The domain packages hold the aggregates and their events. They import
+// only the standard library and the primitive libraries:
+//
+//   - chargepoint: the Charge Point aggregate (Proposal).
+//   - transaction: the transaction aggregate (Proposal).
+//   - events: the event type and the events port.
+//
+// The ports and adapters:
+//
+//   - store: the repositories of the aggregates, a port.
+//   - decider: the Decider, the port through which the CSMS gives business
+//     answers.
+//   - memstore: an in-memory store, for tests and embedders.
+//   - postgres: the PostgreSQL adapter, with sqlc queries and migrations.
+//   - grpc/command, grpc/events, grpc/data, grpc/decider: the gRPC servers
+//     and the Decider client of the OCPP 1.6 APIs, empty until M1.
+//
 // # Errors
 //
 // The module never panics, logs or exits. Every fault is a returned error.

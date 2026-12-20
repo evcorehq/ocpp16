@@ -64,19 +64,52 @@ Design:
 go get github.com/evcorehq/ocpp16
 ```
 
+## Packages
+
+| Package | What it holds |
+| --- | --- |
+| [`chargepoint`](chargepoint) | The Charge Point aggregate (Proposal): identity, registration status, last BootNotification |
+| [`transaction`](transaction) | The transaction aggregate (Proposal): StartTransaction and StopTransaction of a Charge Point |
+| [`events`](events) | The event type and the events port |
+| [`store`](store) | The repositories of the aggregates, a port |
+| [`decider`](decider) | The Decider port: business answers from the CSMS |
+| [`memstore`](memstore) | An in-memory store, safe for concurrent use |
+| [`postgres`](postgres) | The PostgreSQL adapter: `sqlc.yaml`, `queries/`, `migrations/` |
+| [`grpc/command`](grpc/command), [`grpc/events`](grpc/events), [`grpc/data`](grpc/data), [`grpc/decider`](grpc/decider) | The gRPC side of the OCPP 1.6 APIs, empty until M1 |
+
+The domain packages (`chargepoint`, `transaction`, `events`) import only the
+standard library and the OCPP 1.6 primitive libraries. A depguard rule in
+`golangci.yml` checks it.
+
 ## Usage
 
-The module has no public API yet. The package layout and the first
-example come next.
+A Charge Point boots, and the Central System records it in the in-memory
+store:
+
+```go
+chargePoint, event, err := chargepoint.New("CP001").Boot(
+    request, // a bootnotification.Req
+    ocpp16types.RegistrationStatusAccepted,
+)
+if err != nil {
+    return err
+}
+
+memory := memstore.New()
+err = memory.SaveChargePoint(ctx, chargePoint, event)
+```
 
 ## Dependencies
 
-The standard library comes first. This module uses only these outside
-modules:
+The standard library comes first. This module uses only these modules:
 
 | Module | Why |
 | --- | --- |
-| None yet | The skeleton imports only the standard library. |
+| [`github.com/evcorehq/ocpp16types`](https://github.com/evcorehq/ocpp16types) v1.2.0 | The types of chapter 7 |
+| [`github.com/evcorehq/ocpp16messages`](https://github.com/evcorehq/ocpp16messages) v1.3.0 | The messages of chapter 6 |
+
+`ocpp16j` (OCPP-J 1.6) and `ocppcore` (session mechanics) join when the
+first code imports them.
 
 ## Spec
 

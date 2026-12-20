@@ -1,0 +1,13 @@
+version: "2"
+sql:
+  - engine: postgresql
+    schema: migrations
+    queries: queries
+    gen:
+      go:
+        package: postgres
+        out: .
+        sql_package: database/sql
+        output_db_file_name: db_gen.go
+        output_models_file_name: models_gen.go
+        output_querier_file_name: querier_gen.go
