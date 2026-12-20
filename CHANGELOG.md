@@ -8,6 +8,16 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+### Features
+
+- The package layout of the OCPP 1.6 engine. Domain: `chargepoint` (the
+  Charge Point aggregate, with `Boot` for BootNotification, section 4.2),
+  `transaction` (the transaction aggregate, with `Start` and `Stop`,
+  sections 4.8 and 4.10) and `events`. Ports: `store` and `decider`.
+  Adapters: `memstore` (in memory, safe for concurrent use) and `postgres`
+  (sqlc config, the first migration, `Migrations` and `Schema`). Empty gRPC
+  packages under `grpc/`. The aggregates and the port shapes are proposals.
+
 ### Build System
 
 - Add the shared tooling of the evcore Go repositories: CI (lint, tests with
