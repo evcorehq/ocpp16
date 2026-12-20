@@ -52,11 +52,13 @@ jobs:
       - name: Create reports directory
         run: mkdir -p reports
 
+      # The race detector runs on every pull request (make test in CI), so
+      # this cross-platform run leaves it out.
       - name: Run tests with coverage
         run: |
           set -o pipefail
           go test -mod=readonly \
-              -coverpkg=$(go list ./... | grep -v -e /scripts -e /tests -e tests_ -e /internal/testutil | tr '\n' ',' | sed 's/,$//') \
+              -coverpkg=$(go list ./... | grep -v -e /scripts -e /tests -e tests_ -e /internal/testutil -e /gen/ | tr '\n' ',' | sed 's/,$//') \
               -coverprofile=reports/coverage.out \
               -v ./... | tee reports/unittest.txt
 
@@ -95,10 +97,11 @@ jobs:
       - name: Run example tests
         run: go test -mod=readonly -run '^Example' -v ./...
 
-  # The race suite also runs on every pull request in the CI workflow. It
-  # runs here too, so main keeps a weekly result.
+  # The fuzz and bench suites are too slow for every pull request. They run
+  # here, as in the OCPP primitive libraries. Each make target skips when
+  # the repository has no such suite.
   suites:
-    name: Race
+    name: Fuzz + Bench
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
@@ -113,6 +116,8 @@ jobs:
           go-version-file: go.mod
           cache: false
 
-      - name: Run race detector
-        run: make test-race
+      - name: Run fuzzers (short)
+        run: FUZZPROCS=4 make test-fuzz
 
+      - name: Run benchmarks (smoke)
+        run: make test-bench

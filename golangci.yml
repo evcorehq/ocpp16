@@ -1,7 +1,10 @@
 version: "2"
 
-# This file follows the one of the OCPP libraries of the project, such as
-# ocpp21j. Only the module names under depguard and wrapcheck differ.
+# This file is shared by every Go repository of the evcore engine and by the
+# OCPP primitive libraries. Only the module lists under depguard and
+# wrapcheck, the exhaustruct type list and the exclusions for the layout of
+# each repository differ between the copies. Lines marked "TEMPLATE" are the
+# ones a repository fills in.
 
 formatters:
   enable:
@@ -30,6 +33,9 @@ linters:
     - exhaustruct_v5
     - gomodguard_v2
   settings:
+    exhaustruct_v5:
+      # No value type of a primitive library is a test input here yet.
+      allow-empty-patterns: []
     wsl_v5:
       allow-first-in-block: true
       allow-whole-block: false
@@ -47,25 +53,32 @@ linters:
             - fmt.Printf
             - fmt.Println
             - strings.Builder.WriteString
-        # Go names use the OCPP 1.6 spec spelling, such as IdTag,
-        # ConnectorId and TransactionId. The first argument is the list of
-        # initialisms that var-naming does not check, so "Id", "Url" and
-        # "Rpc" stay allowed. All other initialisms are still checked.
+        # Go names use the OCPP spelling: MessageId (OCPP-J), IdToken,
+        # EvseId, OcppCsmsUrl. The first argument is the list of initialisms
+        # that var-naming does not check, so "Id", "Url" and "Rpc" stay
+        # allowed. All other initialisms are still checked.
         - name: var-naming
           arguments:
             - [ID, URL, RPC] # allowlist - empty means use defaults
             - [] # denylist - empty means use defaults
             - - skipPackageNameChecks: true
     wrapcheck:
-      # The errors of ocpp16types and ocpp16messages are *ValidationError
+      # The errors of the OCPP primitive libraries are *ValidationError
       # values that carry their own field path. Wrapping them again would
       # print the path twice.
       ignore-package-globs:
         - github.com/evcorehq/ocpp16types
         - github.com/evcorehq/ocpp16messages/*
+        - github.com/evcorehq/ocpp201types
+        - github.com/evcorehq/ocpp201messages/*
+        - github.com/evcorehq/ocpp21types
+        - github.com/evcorehq/ocpp21messages/*
     depguard:
       rules:
         main:
+          # Standard library first. A module from outside the standard
+          # library comes in only when the plan lists it, and the README
+          # names it with its reason.
           allow:
             - $gostd
             - github.com/evcorehq/ocpp16
@@ -74,6 +87,8 @@ linters:
             - github.com/evcorehq/ocpp16types
             - github.com/evcorehq/ocppcore
   exclusions:
+    # Generated code (sqlc, buf, protoc) is not linted.
+    generated: lax
     rules:
       # An enumeration constant takes its name and its value from the
       # spec, so a long one cannot be shortened or wrapped.
@@ -92,6 +107,17 @@ linters:
         linters:
           - lll
         source: '^\t// '
+      # Each example must be self-contained, because pkg.go.dev shows only
+      # the example function. A string that several examples repeat cannot
+      # be one shared constant, and an example cannot move its steps, each
+      # with its error check, to a helper function.
+      - path: example.*_test\.go
+        linters:
+          - revive
+        text: "add-constant: string literal|cognitive-complexity"
+      - path: example.*_test\.go
+        linters:
+          - funlen
 
 output:
   formats:

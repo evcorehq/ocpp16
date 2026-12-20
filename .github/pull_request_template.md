@@ -6,16 +6,17 @@ Describe the change and why it is needed.
 
 ## Checklist
 
-- [ ] Tests added or updated (public API tests in `tests/`), with an `Example` for new public API
+- [ ] Tests added or updated, with an `Example` for new public API
 - [ ] `make lint` passes
-- [ ] `make test` passes
-- [ ] godoc, `doc.go`, README and other docs updated (if public behavior changed)
-- [ ] A line under `Unreleased` in `CHANGELOG.md` (API or rule change)
-- [ ] Race suite considered for changes to shared state
+- [ ] `make test` passes (race detector on)
+- [ ] godoc, `doc.go`, README and other docs updated
+- [ ] A line under `Unreleased` in `CHANGELOG.md`
+- [ ] A new outside module is listed in the plan and named in the README
+- [ ] Open API or design points are marked "Proposal"
 
-## OCPP 1.6 compliance (if applicable)
+## Spec (if applicable)
 
-- Spec part (OCPP 1.6 Edition 2 section or errata item, or the message and Request/Response):
-- Example message on the wire:
+- Spec section, table or requirement id (for example OCPP-J 1.6 section 4.2,
+  OCPP 2.0.1 B01.FR.01):
 - Expected behavior:
 - Actual behavior:

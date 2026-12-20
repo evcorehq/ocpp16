@@ -1,31 +1,45 @@
-# This Makefile follows the one of the OCPP libraries of the project, such as
-# ocpp21j, without the fuzz and benchmark suites. The module path comes from
-# go.mod.
+# This Makefile is shared by every Go repository of the evcore engine. Keep
+# the copies the same: the module path comes from go.mod, and the opt-in
+# suites run only in the repositories that have them.
 
 MODULE := $(shell go list -m)
 NAME := $(notdir $(MODULE))
 DATE := $(shell date +%Y)
-# Packages left out of the coverage profile: test suites and test helpers.
-COVERPKG = $$(go list ./... | grep -v -e /scripts -e /tests -e tests_ -e /internal/testutil | tr '\n' ',' | sed 's/,$$//')
-# Build tag of the race suite. 386 has no race detector, so its go vet
+FUZZTIME ?= 5s
+FUZZPROCS ?= 4
+BENCHTIME ?= 1s
+# Packages left out of the coverage profile: test suites, test helpers and
+# generated code.
+COVERPKG = $$(go list ./... | grep -v -e /scripts -e /tests -e tests_ -e /internal/testutil -e /gen/ | tr '\n' ',' | sed 's/,$$//')
+# Build tags of the opt-in suites. 386 has no race detector, so its go vet
 # leaves the race tag out. The 32-bit go vet sets GOOS=linux, because Go has
 # no darwin/386 port: go vet only type-checks, so it runs on macOS too.
-TAGS := race
+TAGS := race,fuzz,bench,postgres
+TAGS_386 := fuzz,bench,postgres
 # markdownlint-cli version for lint-md, the same as in CI.
 MARKDOWNLINT_VERSION ?= 0.45.0
+# PostgreSQL for test-postgres. CI starts PostgreSQL 19 as a service and sets
+# DATABASE_URL.
+DATABASE_URL ?= postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable
 
 ##@ Helpers
 help: ## Display this help message, listing all available targets and their descriptions.
 	@awk 'BEGIN {FS = ":.*##"; printf "\n\033[1;34m$(NAME)\033[0m\tCopyright (c) ${DATE} Alexis Sanchez\n \n\033[1;32mUsage:\033[0m\n  make \033[1;34m<target>\033[0m\n"} /^[a-zA-Z_-]+:.*?##/ { printf "  \033[1;34m%-18s\033[0m %s\n", $$1, $$2 } /^##@/ { printf "\n\033[1;33m%s\033[0m\n", substr($$0, 5) } ' $(MAKEFILE_LIST)
 
+##@ Build
+build: ## Compile every package, and every command under ./cmd into bin/.
+	@go build ./...
+	@if [ -d cmd ]; then mkdir -p bin && go build -o bin/ ./cmd/...; fi
+
 ##@ Testing
-test: ## Run all tests starting with "Test" and collect coverage.
+test: ## Run the unit tests with the race detector and collect coverage.
 	@echo "\n--- \033[1;32mExecute Unit Test\033[0m ---"
 	@rm -rf reports && mkdir -p reports
-	@go test -mod=readonly -count=1 \
+	@go test -mod=readonly -count=1 -race -tags=race \
 		-coverpkg=$(COVERPKG) \
 		-coverprofile=reports/coverage.out \
-		-v ./... >reports/test.txt
+		-v ./... >reports/test.txt; \
+	status=$$?; if [ $$status -ne 0 ]; then grep -E -e '^(--- FAIL|FAIL|panic:)' -e '_test.go:[0-9]+:' reports/test.txt; exit $$status; fi
 	@echo "\n--- \033[32mCoverage Percentage\033[0m:"
 	@go tool cover -func=reports/coverage.out | tail -1 | awk -F" " '{print $$NF}'
 
@@ -37,11 +51,36 @@ test-example: ## Run documentation-based example tests to verify correctness of 
 	@echo "\n--- \033[1;32mTest Examples\033[0m ---"
 	@go test -mod=readonly -v -run '^Example' ./...
 
-test-all: lint test test-example test-race ## Run lint and every test suite, as before a release.
+test-all: lint test test-example test-fuzz test-bench ## Run lint and every test suite, as before a release.
 
 test-race: ## Run the full test suite with the race detector (and the race build tag).
 	@echo "\n--- \033[1;32mRun race detector\033[0m ---"
 	@go test -race -tags=race ./...
+
+test-postgres: ## Run all tests, with the PostgreSQL tests (postgres build tag), against DATABASE_URL.
+	@echo "\n--- \033[1;32mRun PostgreSQL tests\033[0m ---"
+	@DATABASE_URL='$(DATABASE_URL)' go test -mod=readonly -count=1 -race -tags=race,postgres ./...
+
+test-fuzz: ## Run each fuzzer in ./tests_fuzz for FUZZTIME (fuzz build tag). Skips when there is none.
+	@echo "\n--- \033[1;32mRun fuzzers\033[0m ---"
+	@if [ ! -d tests_fuzz ]; then echo "No ./tests_fuzz suite"; exit 0; fi; \
+	LIST=$$(go test -tags=fuzz -list Fuzz ./tests_fuzz) || { echo "$$LIST"; exit 1; }; \
+	FUZZES=$$(echo "$$LIST" | grep '^Fuzz'); \
+	if [ -z "$$FUZZES" ]; then \
+		echo "No fuzz tests found"; \
+	else \
+		for fuzz in $$FUZZES; do \
+			echo "\n>>> Fuzzing $$fuzz"; \
+			GOMAXPROCS=$(FUZZPROCS) go test -tags=fuzz -run=^$$ -fuzz=^$$fuzz$$ -fuzztime=$(FUZZTIME) ./tests_fuzz || exit $$?; \
+		done; \
+	fi
+
+test-bench: ## Run benchmarks (./tests_benchmark, bench build tag) into reports/bench.txt. Skips when there is none.
+	@echo "\n--- \033[1;32mRun benchmarks\033[0m ---"
+	@if [ ! -d tests_benchmark ]; then echo "No ./tests_benchmark suite"; exit 0; fi; \
+	mkdir -p reports; \
+	go test -tags=bench -run=^$$ -bench=. -benchmem -benchtime=$(BENCHTIME) ./tests_benchmark >reports/bench.txt; \
+	status=$$?; cat reports/bench.txt; exit $$status
 
 ##@ API changes
 API_BASE ?= origin/main
@@ -67,7 +106,7 @@ lint: ## Run golangci-lint (it includes staticcheck) and go vet, on every suite.
 	@golangci-lint --config golangci.yml run --build-tags=$(TAGS) ./...; \
 	status=$$?; cat reports/golangci-lint.txt; exit $$status
 	@go vet -tags=$(TAGS) ./...
-	@GOOS=linux GOARCH=386 go vet ./...
+	@GOOS=linux GOARCH=386 go vet -tags=$(TAGS_386) ./...
 
 lint-md: ## Run markdownlint (MARKDOWNLINT_VERSION, needs npx) on every Markdown file. Fails on any finding.
 	@npx --yes markdownlint-cli@$(MARKDOWNLINT_VERSION) --config .markdownlint.json --ignore node_modules --ignore reports '**/*.md'
@@ -86,4 +125,4 @@ pkgsite: ## Start a local pkgsite server to browse Go documentation interactivel
 	@nohup pkgsite -http=:8080 . > /dev/null 2>&1 &
 	@echo "pkgsite server started. Open http://localhost:8080/$(MODULE)"
 
-.PHONY: help test test-coverage test-example test-all test-race api-diff release-check lint lint-md format pkgsite
+.PHONY: help build test test-coverage test-example test-all test-race test-postgres test-fuzz test-bench api-diff release-check lint lint-md format pkgsite

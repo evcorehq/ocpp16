@@ -1,5 +1,10 @@
 # ocpp16
 
+[![CI](https://github.com/evcorehq/ocpp16/actions/workflows/ci.yml/badge.svg)](https://github.com/evcorehq/ocpp16/actions/workflows/ci.yml)
+[![Go Reference](https://pkg.go.dev/badge/github.com/evcorehq/ocpp16.svg)](https://pkg.go.dev/github.com/evcorehq/ocpp16)
+[![Go version](https://img.shields.io/github/go-mod/go-version/evcorehq/ocpp16?logo=go)](#requirements)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 The Central System side of OCPP 1.6 (Edition 2), as an embeddable Go
 library.
 
@@ -9,10 +14,13 @@ protocol level what the spec says a Central System does, and nothing more.
 It is one piece of the evcore OCPP engine, and any other project can use it
 on its own.
 
-> **Status:** skeleton. The module has no public API yet. The package layout
-> comes next.
+> **Status:** in development, before v1.0.0. The API can change in any
+> commit. Other repositories pin this module by commit until v1.0.0.
+> [CHANGELOG.md](CHANGELOG.md) lists each change.
 
-## What it does
+## Overview
+
+What it does:
 
 - It answers the operations that a Charge Point initiates (OCPP 1.6,
   chapter 4), such as BootNotification, Authorize and StartTransaction.
@@ -21,8 +29,6 @@ on its own.
 - It keeps the protocol state that each Charge Point reports, in a store.
   An in-memory store comes with the module. A PostgreSQL adapter is a
   sub-package, so an embedder that does not use it does not import it.
-
-## What it never does
 
 | `ocpp16` never does this | It lives here |
 | --- | --- |
@@ -33,7 +39,7 @@ on its own.
 | Check a rule of a type, a message or OCPP-J | [`ocpp16types`](https://github.com/evcorehq/ocpp16types), [`ocpp16messages`](https://github.com/evcorehq/ocpp16messages), [`ocpp16j`](https://github.com/evcorehq/ocpp16j) |
 | Know OCPP 2.0.1 or OCPP 2.1 | [`ocpp201`](https://github.com/evcorehq/ocpp201), [`ocpp21`](https://github.com/evcorehq/ocpp21) |
 
-## Design
+Design:
 
 - **Bounded context.** OCPP 1.6 shares no model with OCPP 2.0.1 or 2.1.
 - **Spec words.** Package, type and function names are the words of the
@@ -48,11 +54,29 @@ on its own.
 - **Report, do not decide.** The module never panics, logs or exits. Every
   fault is a returned error.
 
+## Requirements
+
+- Go 1.26 or later.
+
+## Install
+
+```sh
+go get github.com/evcorehq/ocpp16
+```
+
+## Usage
+
+The module has no public API yet. The package layout and the first
+example come next.
+
 ## Dependencies
+
+The standard library comes first. This module uses only these outside
+modules:
 
 | Module | Why |
 | --- | --- |
-| None yet | The skeleton has no code. |
+| None yet | The skeleton imports only the standard library. |
 
 ## Spec
 
@@ -60,10 +84,18 @@ The OCPP 1.6 spec is in
 [aasanchez/ocpp.md](https://github.com/aasanchez/ocpp.md): `OCPP16.md`, with
 OCPP-J 1.6 and the Security Whitepaper as parts at the end.
 
+## Documentation
+
+- [pkg.go.dev](https://pkg.go.dev/github.com/evcorehq/ocpp16): the API
+  reference and the runnable examples.
+- [docs/](docs/README.md): design notes and architecture decision records.
+- [AGENTS.md](AGENTS.md): the commands and rules for people and coding
+  agents who change this repository.
+
 ## Contributing
 
-Read [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
-Contributions are accepted under the [Contributor License Agreement](CLA.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md). By opening a pull request you accept
+the [Contributor License Agreement](CLA.md).
 
 ## License
 

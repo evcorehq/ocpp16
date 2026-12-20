@@ -72,7 +72,10 @@ if gh release view "${tag}" >/dev/null 2>&1; then
   exit 1
 fi
 
-tmp_notes="$(mktemp -t ocpp16-release-notes.XXXXXX)"
+# The repository name comes from the module path in go.mod, so the script is
+# the same in every repository.
+name="$(basename "$(go list -m)")"
+tmp_notes="$(mktemp -t "${name}-release-notes.XXXXXX")"
 trap 'rm -f "${tmp_notes}"' EXIT
 
 if ! bash scripts/release-notes.sh "${tag}" >"${tmp_notes}"; then

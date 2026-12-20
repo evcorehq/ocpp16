@@ -10,7 +10,6 @@ with the section names of Conventional Changelog. The project follows
 
 ### Build System
 
-- The Go module `github.com/evcorehq/ocpp16`, with CI (module hygiene, tests
-  on the oldest and the latest Go, race detector, golangci-lint, go vet on
-  64 and 32 bits, docs smoke and API diff), the weekly and security
-  workflows, the release script and workflow, and the project documents.
+- Add the shared tooling of the evcore Go repositories: CI (lint, tests with
+  the race detector, API diff), Makefile, release script, docs layout,
+  AGENTS.md and the license files.
