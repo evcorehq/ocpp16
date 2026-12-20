@@ -9,3 +9,6 @@ This folder holds the documents that do not fit in godoc.
 The API reference is on
 [pkg.go.dev](https://pkg.go.dev/github.com/evcorehq/ocpp16), written in
 the package comments and examples.
+
+The design of the whole engine, and the decisions that every piece shares,
+are in [evcorehq/ocpp](https://github.com/evcorehq/ocpp) under `docs/`.

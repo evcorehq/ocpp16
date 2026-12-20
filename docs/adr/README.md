@@ -8,5 +8,8 @@ number, with a short name in lower case and hyphens, for example
 A decision is never edited away. To change one, write a new record that
 supersedes it, and set the old record's status to "Superseded by NNNN".
 
+The decisions that every piece of the engine shares are in
+[evcorehq/ocpp](https://github.com/evcorehq/ocpp) under `docs/adr/`.
+
 | ADR | Title | Status |
 | --- | --- | --- |
