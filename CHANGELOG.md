@@ -15,8 +15,9 @@ with the section names of Conventional Changelog. The project follows
   `transaction` (the transaction aggregate, with `Start` and `Stop`,
   sections 4.8 and 4.10) and `events`. Ports: `store` and `decider`.
   Adapters: `memstore` (in memory, safe for concurrent use) and `postgres`
-  (sqlc config, the first migration, `Migrations` and `Schema`). Empty gRPC
-  packages under `grpc/`. The aggregates and the port shapes are proposals.
+  (sqlc config, `Migrations` and `Prefix`; table names start with
+  `ocpp16_`). Empty gRPC packages under `grpc/`. The aggregates and the port
+  shapes are proposals.
 
 ### Build System
 
