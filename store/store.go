@@ -30,8 +30,16 @@ type ChargePoints interface {
 	) error
 }
 
-// Transactions loads and saves transaction aggregates.
+// Transactions loads and saves transaction aggregates, and gives each new
+// transaction its transactionId.
 type Transactions interface {
+	// NextTransactionId returns a transactionId that the Central System has
+	// never given before, for the StartTransaction.conf of a new
+	// transaction (OCPP 1.6, section 4.8). One sequence serves every Charge
+	// Point, so a transactionId names one transaction of the Central
+	// System. The ids are positive: section 6.46 recommends "unique
+	// positive numbers". It returns an error when no id is left.
+	NextTransactionId(ctx context.Context) (types.Integer, error)
 	// Transaction returns the transaction of the Charge Point with the
 	// transactionId, or an error that wraps [ErrNotFound].
 	Transaction(

@@ -72,11 +72,24 @@ func started(t *testing.T, value int) transaction.Transaction {
 		t.Fatal(err)
 	}
 
-	result, _ := transaction.Start(
-		identity,
-		integer(t, value),
-		request,
-	)
+	info, err := types.NewIdTagInfo(types.IdTagInfoFields{
+		ExpiryDate:  nil,
+		ParentIdTag: nil,
+		Status:      types.AuthorizationStatusAccepted,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	response, err := starttransaction.NewConf(starttransaction.ConfFields{
+		IdTagInfo:     info,
+		TransactionId: integer(t, value),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	result, _ := transaction.Start(identity, request, response)
 
 	return result
 }
@@ -257,4 +270,78 @@ func TestStore_IdentityIgnoresCase(t *testing.T) {
 	if err != nil {
 		t.Errorf("Transaction(cp001) error = %v", err)
 	}
+}
+
+// Section 4.8: the Central System gives each transaction a transactionId;
+// section 6.46 recommends unique positive numbers.
+func TestNextTransactionId(t *testing.T) {
+	t.Parallel()
+
+	const calls = 3
+
+	memory := memstore.New()
+
+	var want int32
+
+	for range calls {
+		want++
+
+		next, err := memory.NextTransactionId(t.Context())
+		if err != nil {
+			t.Fatalf("NextTransactionId() error = %v", err)
+		}
+
+		if next.Value() != want {
+			t.Errorf("NextTransactionId() = %d, want %d", next.Value(), want)
+		}
+	}
+}
+
+// Many goroutines never get the same transactionId.
+func TestNextTransactionId_Concurrent(t *testing.T) {
+	t.Parallel()
+
+	const callers = 32
+
+	memory := memstore.New()
+	ids := make(chan int32, callers)
+
+	var group sync.WaitGroup
+	for range callers {
+		group.Go(func() {
+			next, err := memory.NextTransactionId(t.Context())
+			if err != nil {
+				t.Error(err)
+
+				return
+			}
+
+			ids <- next.Value()
+		})
+	}
+
+	group.Wait()
+	close(ids)
+
+	if unique := uniqueIDs(t, ids); unique != callers {
+		t.Errorf("got %d unique ids, want %d", unique, callers)
+	}
+}
+
+// uniqueIDs reads every id and fails the test for each one seen twice. It
+// returns the number of distinct ids.
+func uniqueIDs(t *testing.T, ids <-chan int32) int {
+	t.Helper()
+
+	seen := make(map[int32]bool)
+
+	for id := range ids {
+		if seen[id] {
+			t.Errorf("NextTransactionId() gave %d twice", id)
+		}
+
+		seen[id] = true
+	}
+
+	return len(seen)
 }

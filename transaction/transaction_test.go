@@ -85,13 +85,51 @@ func stopRequest(t *testing.T, value int) stoptransaction.Req {
 	return request
 }
 
+func startResponse(t *testing.T, value int) starttransaction.Conf {
+	t.Helper()
+
+	info, err := types.NewIdTagInfo(types.IdTagInfoFields{
+		ExpiryDate:  nil,
+		ParentIdTag: nil,
+		Status:      types.AuthorizationStatusAccepted,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	response, err := starttransaction.NewConf(starttransaction.ConfFields{
+		IdTagInfo:     info,
+		TransactionId: integer(t, value),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return response
+}
+
+// start returns a running transaction with transactionId.
+func start(t *testing.T) transaction.Transaction {
+	t.Helper()
+
+	started, _ := transaction.Start(
+		identity,
+		startRequest(t),
+		startResponse(t, transactionId),
+	)
+
+	return started
+}
+
+// Section 4.8: the Central System answers StartTransaction.req with a
+// transactionId and an idTagInfo.
 func TestStart(t *testing.T) {
 	t.Parallel()
 
 	started, event := transaction.Start(
 		identity,
-		integer(t, transactionId),
 		startRequest(t),
+		startResponse(t, transactionId),
 	)
 
 	if started.ChargePoint() != identity {
@@ -110,24 +148,38 @@ func TestStart(t *testing.T) {
 		t.Error("StopRequest() reports a stop while the transaction runs")
 	}
 
-	if event.ChargePoint != identity ||
-		event.TransactionId.Value() != int32(transactionId) {
-		t.Errorf("event = %+v", event)
-	}
-
 	if event.EventName() != "TransactionStarted" {
 		t.Errorf("EventName() = %q", event.EventName())
+	}
+}
+
+// Section 4.8: the transaction and its event keep the response, with the
+// idTagInfo that the CSMS gave.
+func TestStart_Response(t *testing.T) {
+	t.Parallel()
+
+	started, event := transaction.Start(
+		identity,
+		startRequest(t),
+		startResponse(t, transactionId),
+	)
+
+	if started.StartResponse().IdTagInfo().Status() !=
+		types.AuthorizationStatusAccepted {
+		t.Errorf("StartResponse() = %+v", started.StartResponse())
+	}
+
+	if event.ChargePoint != identity ||
+		event.TransactionId.Value() != int32(transactionId) ||
+		event.Response.TransactionId() != started.TransactionId() {
+		t.Errorf("event = %+v", event)
 	}
 }
 
 func TestStop(t *testing.T) {
 	t.Parallel()
 
-	started, _ := transaction.Start(
-		identity,
-		integer(t, transactionId),
-		startRequest(t),
-	)
+	started := start(t)
 
 	stopped, event, err := started.Stop(stopRequest(t, transactionId))
 	if err != nil {
@@ -151,11 +203,7 @@ func TestStop(t *testing.T) {
 func TestStop_TransactionIdMismatch(t *testing.T) {
 	t.Parallel()
 
-	started, _ := transaction.Start(
-		identity,
-		integer(t, transactionId),
-		startRequest(t),
-	)
+	started := start(t)
 
 	unchanged, _, err := started.Stop(stopRequest(t, otherId))
 	if !errors.Is(err, transaction.ErrTransactionIdMismatch) {
@@ -170,11 +218,7 @@ func TestStop_TransactionIdMismatch(t *testing.T) {
 func TestStop_AlreadyStopped(t *testing.T) {
 	t.Parallel()
 
-	started, _ := transaction.Start(
-		identity,
-		integer(t, transactionId),
-		startRequest(t),
-	)
+	started := start(t)
 
 	stopped, _, err := started.Stop(stopRequest(t, transactionId))
 	if err != nil {

@@ -10,6 +10,11 @@ with the section names of Conventional Changelog. The project follows
 
 ### ⚠ BREAKING CHANGES
 
+- `transaction.Start` takes the StartTransaction.conf instead of the
+  transactionId: `Start(chargePoint, request, response)`. The
+  transactionId comes from the response.
+- `store.Transactions` has a new method, `NextTransactionId`. An adapter
+  of the port must add it.
 - `chargepoint.ChargePoint` is no longer comparable with `==`: it now
   holds the status and the meter values of each connector in maps.
   Compare the accessors instead.
@@ -58,6 +63,14 @@ with the section names of Conventional Changelog. The project follows
   events `StatusReported`, `MeterValuesRecorded` and `DataTransferred`.
 - `memstore` compares Charge Point identities without regard to case, like
   the station registry of the core.
+- `transaction` keeps the StartTransaction.conf (transactionId and
+  idTagInfo) with `StartResponse`, and every MeterValue of the transaction
+  with `RecordMeterValues` and `MeterValues` (section 4.7), also after the
+  transaction stopped. New event `MeterValuesRecorded`; `Started` gets the
+  `Response`. `Value` reads a sampled value as a `Decimal` (section 7.43).
+- `store.Transactions.NextTransactionId` gives each new transaction a
+  transactionId (section 4.8): one sequence of positive ids for the whole
+  Central System. `memstore` implements it.
 - The package layout of the OCPP 1.6 engine. Domain: `chargepoint` (the
   Charge Point aggregate, with `Boot` for BootNotification, section 4.2),
   `transaction` (the transaction aggregate, with `Start` and `Stop`,

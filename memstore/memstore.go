@@ -2,7 +2,9 @@ package memstore
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"sync"
@@ -20,11 +22,26 @@ var (
 	_ store.Transactions = (*Store)(nil)
 )
 
+// errNoTransactionId is returned when every positive transactionId has been
+// given.
+var errNoTransactionId = errors.New("memstore: no transactionId left")
+
+const (
+	// noTransactionId is the last transactionId of a new store: none.
+	noTransactionId int32 = 0
+	// idStep is the step between two transactionIds.
+	idStep = 1
+)
+
 // identityKey is the key of a Charge Point: its identity in lower case, so
 // the store compares identities without regard to case, like the station
 // registry of the core (evcorehq/ocpp, migration 0001_station).
 type identityKey string
 
+// keyOf uses Go's Unicode lower case. PostgreSQL lower() follows the
+// database collation and can differ outside ASCII, so a PostgreSQL adapter
+// of the store port must use the same rule as this one (for example a C or
+// UTF-8 collation that agrees with Go) or keep identities to ASCII.
 func keyOf(identity chargepoint.Identity) identityKey {
 	return identityKey(strings.ToLower(string(identity)))
 }
@@ -36,19 +53,21 @@ type transactionKey struct {
 
 // Store is an in-memory store. Use [New].
 type Store struct {
-	mu           sync.Mutex
-	chargePoints map[identityKey]chargepoint.ChargePoint
-	transactions map[transactionKey]transaction.Transaction
-	outbox       []events.Event
+	mu                sync.Mutex
+	chargePoints      map[identityKey]chargepoint.ChargePoint
+	transactions      map[transactionKey]transaction.Transaction
+	lastTransactionId int32
+	outbox            []events.Event
 }
 
 // New returns an empty store.
 func New() *Store {
 	return &Store{
-		mu:           sync.Mutex{},
-		chargePoints: make(map[identityKey]chargepoint.ChargePoint),
-		transactions: make(map[transactionKey]transaction.Transaction),
-		outbox:       nil,
+		mu:                sync.Mutex{},
+		chargePoints:      make(map[identityKey]chargepoint.ChargePoint),
+		transactions:      make(map[transactionKey]transaction.Transaction),
+		lastTransactionId: noTransactionId,
+		outbox:            nil,
 	}
 }
 
@@ -86,6 +105,30 @@ func (s *Store) SaveChargePoint(
 	s.outbox = append(s.outbox, saved...)
 
 	return nil
+}
+
+// NextTransactionId returns the next transactionId: 1 for the first
+// transaction of the store, then 2, 3 and on. It returns an error when the
+// ids reach the maximum of an OCPP 1.6 integer (2147483647).
+func (s *Store) NextTransactionId(
+	_ context.Context,
+) (types.Integer, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if s.lastTransactionId == math.MaxInt32 {
+		return types.Integer{}, errNoTransactionId
+	}
+
+	next, err := types.NewInteger(int(s.lastTransactionId) + idStep)
+	if err != nil {
+		// Unreachable: the id is below math.MaxInt32, so it fits.
+		return types.Integer{}, fmt.Errorf("memstore: %w", err)
+	}
+
+	s.lastTransactionId = next.Value()
+
+	return next, nil
 }
 
 // Transaction returns the transaction of the Charge Point with the

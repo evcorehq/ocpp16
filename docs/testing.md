@@ -223,7 +223,9 @@ CI runs the same commands. Run `make check` before pushing.
   stories, run by `ocpp-conformance`, drive the running engine.
 - Unit tests: `chargepoint` and `transaction` (the aggregates, pure domain
   code); `grpc/internal/pbconv` (the conversions between ocpp16types and the
-  ocppapi protos, and that each spec list follows the proto enum).
+  ocppapi protos, and that each spec list follows the proto enum);
+  `memstore/memstore_internal_test.go` (the end of the transactionId
+  sequence, which a test cannot reach from outside).
 - Functional tests:
   - `memstore/memstore_functional_test.go`: the in-memory store, with a
     test event type as the double of a domain event.
@@ -241,5 +243,7 @@ CI runs the same commands. Run `make check` before pushing.
   OCPP-J parser is fuzzed in `ocpp16j`.
 - Benchmarks: none. No named hot path lives here yet.
 - Race tests: `memstore.TestStore_Concurrent` (the in-memory store under
-  concurrent writers and readers).
+  concurrent writers and readers) and
+  `memstore.TestNextTransactionId_Concurrent` (no transactionId given
+  twice).
 - Exceptions: none.
