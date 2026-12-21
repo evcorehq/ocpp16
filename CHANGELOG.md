@@ -14,7 +14,6 @@ with the section names of Conventional Changelog. The project follows
   `StopTransaction` give the idTagInfo of a transaction message, and
   `DataTransfer` answers a DataTransfer.req of the Charge Point. A Decider
   must add them.
-
 - `transaction.Start` takes the StartTransaction.conf instead of the
   transactionId: `Start(chargePoint, request, response)`. The
   transactionId comes from the response.
