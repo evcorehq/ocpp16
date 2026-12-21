@@ -31,6 +31,18 @@ with the section names of Conventional Changelog. The project follows
   from the engine's clock. New dependencies: `github.com/evcorehq/ocppapi`,
   `google.golang.org/grpc`, `google.golang.org/protobuf` (adapters only).
 
+- Package `session`: `Runner` runs the OCPP-J session of each Charge Point
+  connection on the `ocppcore` session store. `Frame` parses a frame with
+  `ocpp16j.Parse`, drops a repeated CALL, passes a CALL to a `HandleFunc`
+  and sends its answer, and matches a CALLRESULT or CALLERROR to the CALL
+  of the Central System in flight. `Call` sends a CALL of the Central
+  System and waits for its answer, one CALL in flight per Charge Point
+  (OCPP-J 1.6 section 4.1.1). It fails at once with `ErrOffline` when the
+  Charge Point has no open connection, and with `ErrNoAnswer` after the
+  timeout. `Open` and `Closed` follow the connection. A frame that is not
+  valid OCPP-J wraps `ErrMalformed` (Proposal: the CALLERROR answer to it
+  needs an addition to ocpp16j).
+
 - Package `outbound`: `NewCall` builds the Call of each of the nine Core
   operations that the Central System initiates (OCPP 1.6 chapter 5 and
   section 3.3) from its ocpp16messages request, with the Action of the

@@ -80,6 +80,7 @@ go get github.com/evcorehq/ocpp16
 | [`memstore`](memstore) | An in-memory store, safe for concurrent use |
 | [`grpc/decider`](grpc/decider) | The Decider client: implements the `decider` port over the DeciderService of the CSMS (gRPC) |
 | [`grpc/command`](grpc/command), [`grpc/events`](grpc/events), [`grpc/data`](grpc/data) | The gRPC servers of the OCPP 1.6 APIs, empty until M1 fills them |
+| [`session`](session) | The OCPP-J session of each Charge Point connection: answers to CALLs, one CALL of the Central System in flight, duplicates and timeouts, on the ocppcore session store |
 
 The domain packages (`chargepoint`, `transaction`, `events`) import only the
 standard library and the OCPP 1.6 primitive libraries. A depguard rule in
