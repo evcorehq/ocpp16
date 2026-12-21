@@ -38,6 +38,10 @@ const (
 // registry of the core (evcorehq/ocpp, migration 0001_station).
 type identityKey string
 
+// keyOf uses Go's Unicode lower case. PostgreSQL lower() follows the
+// database collation and can differ outside ASCII, so a PostgreSQL adapter
+// of the store port must use the same rule as this one (for example a C or
+// UTF-8 collation that agrees with Go) or keep identities to ASCII.
 func keyOf(identity chargepoint.Identity) identityKey {
 	return identityKey(strings.ToLower(string(identity)))
 }

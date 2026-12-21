@@ -26,8 +26,10 @@ func (Booted) EventName() string {
 	return "ChargePointBooted"
 }
 
-// StatusReported is the event of a StatusNotification.req that changed the
-// status of a connector (OCPP 1.6, section 4.9).
+// StatusReported is the event of a StatusNotification.req that the Charge
+// Point kept as the last report of its connector (OCPP 1.6, section 4.9).
+// It fires for every report that is not older than the kept one, also when
+// the status stays the same.
 type StatusReported struct {
 	// Identity is the identity of the Charge Point.
 	Identity Identity
