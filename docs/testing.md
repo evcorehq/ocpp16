@@ -221,12 +221,16 @@ CI runs the same commands. Run `make check` before pushing.
   none here; Octane
   stories, run by `ocpp-conformance`, drive the running engine.
 - Unit tests: `chargepoint` and `transaction` (the aggregates, pure domain
-  code).
+  code); `grpc/internal/pbconv` (the conversions between ocpp16types and the
+  ocppapi protos, and that each spec list follows the proto enum).
 - Functional tests:
   - `memstore/memstore_functional_test.go`: the in-memory store, with a
     test event type as the double of a domain event.
+  - `grpc/decider/client_functional_test.go`: the Decider client against a
+    fake DeciderService served on an in-memory gRPC connection (bufconn).
 - Packages without statements to cover (`decider`, `events`, `store`,
-  `grpc/*`) have no tests: they hold interfaces or only a package comment.
+  `grpc/command`, `grpc/events`, `grpc/data`) have no tests: they hold
+  interfaces or only a package comment.
 - Obligations registry: empty. This module has no database code.
 - Fuzz targets: none yet. No package here parses station or API input; the
   OCPP-J parser is fuzzed in `ocpp16j`.

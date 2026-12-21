@@ -1,8 +1,16 @@
-// Package decider will hold the Decider client of OCPP 1.6: it implements
-// package decider by calling the Decider service of the CSMS.
+// Package decider is the Decider client of OCPP 1.6. [Client] implements the
+// Decider port, package [github.com/evcorehq/ocpp16/decider], by calling
+// the DeciderService of the CSMS over gRPC, defined in
+// [github.com/evcorehq/ocppapi/ocpp16/decider] (ADR 0016 in evcorehq/ocpp).
 //
-// The protos and their generated Go code live in
-// github.com/evcorehq/ocppapi. This package is empty until the OCPP 1.6
-// APIs exist there (M1). An embedder that does not use gRPC does not import
-// it.
+// The client converts each .req to its proto request, and each proto answer
+// back to the ocpp16messages and ocpp16types values, checked against the
+// spec. It returns an error when the CSMS gives no answer: the call fails,
+// ctx ends, or the answer breaks a rule of the spec ([ErrInvalidAnswer]).
+// The caller then sends the spec fallback (ADR 0017 in evcorehq/ocpp). The
+// client itself never invents an answer, sets no deadline and retries
+// nothing: the caller gives ctx a deadline below the Charge Point's own
+// timeout.
+//
+// An embedder that does not use gRPC does not import this package.
 package decider

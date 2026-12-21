@@ -21,6 +21,16 @@ with the section names of Conventional Changelog. The project follows
 
 ### Features
 
+- Package `grpc/decider`: `Client` implements the `decider` port by calling
+  the OCPP 1.6 DeciderService of the CSMS (ocppapi) over gRPC:
+  BootNotification, Authorize, StartTransaction, StopTransaction and
+  DataTransfer. It checks each answer with ocpp16types and ocpp16messages
+  and returns `ErrInvalidAnswer` for one that breaks the spec, so the engine
+  sends the ADR 0017 fallback. `ErrNoIdTag`: StopTransaction without an
+  idTag has nothing to decide. currentTime of BootNotification.conf comes
+  from the engine's clock. New dependencies: `github.com/evcorehq/ocppapi`,
+  `google.golang.org/grpc`, `google.golang.org/protobuf` (adapters only).
+
 - Package `outbound`: `NewCall` builds the Call of each of the nine Core
   operations that the Central System initiates (OCPP 1.6 chapter 5 and
   section 3.3) from its ocpp16messages request, with the Action of the
