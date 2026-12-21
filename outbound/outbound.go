@@ -18,7 +18,8 @@ import (
 )
 
 // ErrUnsupportedAction is returned by [DecodeConf] for an Action that is not
-// one of the nine Core operations that the Central System initiates.
+// one of the nine Core operations that the Central System initiates, and by
+// [NewCall] for a request type that has no Action here.
 var ErrUnsupportedAction = errors.New(
 	"outbound: not a Core operation initiated by the Central System",
 )
@@ -53,7 +54,12 @@ func NewCall[R Request](
 		return ocpp16j.Call{}, fmt.Errorf("outbound: encode request: %w", err)
 	}
 
-	call, err := ocpp16j.NewCall(uniqueId, actionOf(any(request)), payload)
+	action, ok := actionOf(any(request))
+	if !ok {
+		return ocpp16j.Call{}, ErrUnsupportedAction
+	}
+
+	call, err := ocpp16j.NewCall(uniqueId, action, payload)
 	if err != nil {
 		return ocpp16j.Call{}, fmt.Errorf("outbound: build call: %w", err)
 	}
@@ -61,29 +67,17 @@ func NewCall[R Request](
 	return call, nil
 }
 
-// actionOf returns the Action of a request. The type switch covers every
-// type of [Request].
-func actionOf(request any) ocpp16j.Action {
-	switch request.(type) {
-	case changeavailability.Req:
-		return ocpp16j.ActionChangeAvailability
-	case changeconfiguration.Req:
-		return ocpp16j.ActionChangeConfiguration
-	case clearcache.Req:
-		return ocpp16j.ActionClearCache
-	case datatransfer.Req:
-		return ocpp16j.ActionDataTransfer
-	case getconfiguration.Req:
-		return ocpp16j.ActionGetConfiguration
-	case remotestarttransaction.Req:
-		return ocpp16j.ActionRemoteStartTransaction
-	case remotestoptransaction.Req:
-		return ocpp16j.ActionRemoteStopTransaction
-	case reset.Req:
-		return ocpp16j.ActionReset
-	default:
-		return ocpp16j.ActionUnlockConnector
+// actionOf returns the Action of a request, and false for a type that is
+// not in [Request]. The constraint of [NewCall] rules that out, so false
+// means that a type was added to [Request] and not here.
+func actionOf(request any) (ocpp16j.Action, bool) {
+	for _, operation := range operations() {
+		if operation.isRequest(request) {
+			return operation.action, true
+		}
 	}
+
+	return "", false
 }
 
 // DecodeConf returns the confirmation in payload, the Payload of the
@@ -95,40 +89,62 @@ func actionOf(request any) ocpp16j.Action {
 // Action, and the error of [ocpp16j.DecodePayload] when the payload breaks
 // a rule of OCPP 1.6 or OCPP-J 1.6.
 func DecodeConf(action ocpp16j.Action, payload json.RawMessage) (any, error) {
-	for _, conf := range confs() {
-		if conf.action == action {
-			return conf.decode(payload)
+	for _, operation := range operations() {
+		if operation.action == action {
+			return operation.decodeConf(payload)
 		}
 	}
 
 	return nil, fmt.Errorf("%w: %q", ErrUnsupportedAction, action.String())
 }
 
-// conf pairs an Action with the decoder of its confirmation.
-type conf struct {
-	action ocpp16j.Action
-	decode func(payload json.RawMessage) (any, error)
+// operation is one Core operation that the Central System initiates: its
+// Action, a test for its request type, and the decoder of its confirmation.
+type operation struct {
+	action     ocpp16j.Action
+	isRequest  func(request any) bool
+	decodeConf func(payload json.RawMessage) (any, error)
 }
 
-// confs returns the decoder of the confirmation of each Core operation that
-// the Central System initiates.
-func confs() []conf {
-	return []conf{
-		{ocpp16j.ActionChangeAvailability, decode[changeavailability.Conf]},
-		{ocpp16j.ActionChangeConfiguration, decode[changeconfiguration.Conf]},
-		{ocpp16j.ActionClearCache, decode[clearcache.Conf]},
-		{ocpp16j.ActionDataTransfer, decode[datatransfer.Conf]},
-		{ocpp16j.ActionGetConfiguration, decode[getconfiguration.Conf]},
-		{
+// operations returns the nine Core operations that the Central System
+// initiates (OCPP 1.6, chapter 5 and section 3.3).
+func operations() []operation {
+	return []operation{
+		op[changeavailability.Req, changeavailability.Conf](
+			ocpp16j.ActionChangeAvailability,
+		),
+		op[changeconfiguration.Req, changeconfiguration.Conf](
+			ocpp16j.ActionChangeConfiguration,
+		),
+		op[clearcache.Req, clearcache.Conf](ocpp16j.ActionClearCache),
+		op[datatransfer.Req, datatransfer.Conf](ocpp16j.ActionDataTransfer),
+		op[getconfiguration.Req, getconfiguration.Conf](
+			ocpp16j.ActionGetConfiguration,
+		),
+		op[remotestarttransaction.Req, remotestarttransaction.Conf](
 			ocpp16j.ActionRemoteStartTransaction,
-			decode[remotestarttransaction.Conf],
-		},
-		{
+		),
+		op[remotestoptransaction.Req, remotestoptransaction.Conf](
 			ocpp16j.ActionRemoteStopTransaction,
-			decode[remotestoptransaction.Conf],
+		),
+		op[reset.Req, reset.Conf](ocpp16j.ActionReset),
+		op[unlockconnector.Req, unlockconnector.Conf](
+			ocpp16j.ActionUnlockConnector,
+		),
+	}
+}
+
+// op returns the operation with the given Action, request type R and
+// confirmation type C.
+func op[R Request, C ocpp16j.Payload](action ocpp16j.Action) operation {
+	return operation{
+		action: action,
+		isRequest: func(request any) bool {
+			_, ok := request.(R)
+
+			return ok
 		},
-		{ocpp16j.ActionReset, decode[reset.Conf]},
-		{ocpp16j.ActionUnlockConnector, decode[unlockconnector.Conf]},
+		decodeConf: decode[C],
 	}
 }
 
