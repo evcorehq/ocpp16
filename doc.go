@@ -46,8 +46,10 @@
 //   - outbound: the Calls of the Core operations that the Central System
 //     initiates (chapter 5), and the decoding of their answers.
 //   - memstore: an in-memory store, for tests and embedders.
-//   - grpc/command, grpc/events, grpc/data, grpc/decider: the gRPC servers
-//     and the Decider client of the OCPP 1.6 APIs, empty until M1.
+//   - grpc/decider: the Decider client. It implements the decider port by
+//     calling the DeciderService of the CSMS over gRPC.
+//   - grpc/command, grpc/events, grpc/data: the gRPC servers of the OCPP 1.6
+//     APIs, empty until M1 fills them.
 //
 // The module holds no SQL. The core of the evcore OCPP engine
 // (github.com/evcorehq/ocpp) owns the one data model that every OCPP

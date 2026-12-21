@@ -1,0 +1,191 @@
+package pbconv
+
+import (
+	"fmt"
+	"time"
+
+	types "github.com/evcorehq/ocpp16types"
+	pb "github.com/evcorehq/ocppapi/ocpp16/types"
+	"google.golang.org/protobuf/types/known/timestamppb"
+)
+
+// fieldError is the format of an error about one field.
+const fieldError = "%s: %w"
+
+// Timestamp returns the proto form of a dateTime.
+func Timestamp(value types.DateTime) *timestamppb.Timestamp {
+	return timestamppb.New(value.Value())
+}
+
+// DateTime returns the dateTime of a proto timestamp, checked by
+// ocpp16types.NewDateTime.
+func DateTime(field string, value *timestamppb.Timestamp) (
+	types.DateTime,
+	error,
+) {
+	if value == nil {
+		return types.DateTime{}, fmt.Errorf(fieldError, field, ErrUnspecified)
+	}
+
+	err := value.CheckValid()
+	if err != nil {
+		return types.DateTime{}, fmt.Errorf(fieldError, field, err)
+	}
+
+	text := value.AsTime().UTC().Format(time.RFC3339Nano)
+
+	dateTime, err := types.NewDateTime(text)
+	if err != nil {
+		return types.DateTime{}, fmt.Errorf(fieldError, field, err)
+	}
+
+	return dateTime, nil
+}
+
+// Integer returns the integer of a proto int32, checked by
+// ocpp16types.NewInteger.
+func Integer(field string, value int32) (types.Integer, error) {
+	integer, err := types.NewInteger(int(value))
+	if err != nil {
+		return types.Integer{}, fmt.Errorf(fieldError, field, err)
+	}
+
+	return integer, nil
+}
+
+// IdTagInfo returns the IdTagInfo of a proto IdTagInfo (section 7.27),
+// checked by ocpp16types.
+func IdTagInfo(field string, value *pb.IdTagInfo) (types.IdTagInfo, error) {
+	if value == nil {
+		return types.IdTagInfo{}, fmt.Errorf(fieldError, field, ErrUnspecified)
+	}
+
+	status, err := specValue(
+		field+".status", value.GetStatus(), authorizationStatuses(),
+	)
+	if err != nil {
+		return types.IdTagInfo{}, err
+	}
+
+	expiry, err := optionalDateTime(field+".expiryDate", value.GetExpiryDate())
+	if err != nil {
+		return types.IdTagInfo{}, err
+	}
+
+	parent, err := optionalIdToken(field+".parentIdTag", value.ParentIdTag)
+	if err != nil {
+		return types.IdTagInfo{}, err
+	}
+
+	info, err := types.NewIdTagInfo(types.IdTagInfoFields{
+		ExpiryDate:  expiry,
+		ParentIdTag: parent,
+		Status:      status,
+	})
+	if err != nil {
+		return types.IdTagInfo{}, fmt.Errorf(fieldError, field, err)
+	}
+
+	return info, nil
+}
+
+// optionalDateTime returns nil for an unset timestamp, and the checked
+// dateTime otherwise.
+func optionalDateTime(
+	field string,
+	value *timestamppb.Timestamp,
+) (*types.DateTime, error) {
+	if value == nil {
+		return nil, nil //nolint:nilnil // nil means not sent.
+	}
+
+	dateTime, err := DateTime(field, value)
+	if err != nil {
+		return nil, err
+	}
+
+	return &dateTime, nil
+}
+
+// optionalIdToken returns nil for an unset idTag, and the checked IdToken
+// otherwise.
+func optionalIdToken(field string, value *string) (*types.IdToken, error) {
+	if value == nil {
+		return nil, nil //nolint:nilnil // nil means not sent.
+	}
+
+	text, err := types.NewCiString20Type(*value)
+	if err != nil {
+		return nil, fmt.Errorf(fieldError, field, err)
+	}
+
+	token := types.NewIdToken(text)
+
+	return &token, nil
+}
+
+// RegistrationStatus returns the RegistrationStatus of a proto value
+// (section 7.38).
+func RegistrationStatus(
+	field string,
+	value pb.RegistrationStatus,
+) (types.RegistrationStatus, error) {
+	return specValue(field, value, registrationStatuses())
+}
+
+// DataTransferStatus returns the DataTransferStatus of a proto value
+// (section 7.23).
+func DataTransferStatus(
+	field string,
+	value pb.DataTransferStatus,
+) (types.DataTransferStatus, error) {
+	return specValue(field, value, dataTransferStatuses())
+}
+
+// Reason returns the proto value of an optional Reason (section 7.36).
+func Reason(value *types.Reason) pb.Reason {
+	return optionalProtoValue[pb.Reason](value, reasons())
+}
+
+// MeterValues returns the proto form of meter values (section 7.33).
+func MeterValues(values []types.MeterValue) []*pb.MeterValue {
+	out := make([]*pb.MeterValue, len(values))
+
+	for i, value := range values {
+		out[i] = &pb.MeterValue{
+			Timestamp:    Timestamp(value.Timestamp()),
+			SampledValue: sampledValues(value.SampledValue()),
+		}
+	}
+
+	return out
+}
+
+// sampledValues returns the proto form of sampled values (section 7.43).
+func sampledValues(values []types.SampledValue) []*pb.SampledValue {
+	out := make([]*pb.SampledValue, len(values))
+
+	for i, value := range values {
+		out[i] = &pb.SampledValue{
+			Value: value.Value(),
+			Context: optionalProtoValue[pb.ReadingContext](
+				value.Context(), readingContexts(),
+			),
+			Format: optionalProtoValue[pb.ValueFormat](
+				value.Format(), valueFormats(),
+			),
+			Measurand: optionalProtoValue[pb.Measurand](
+				value.Measurand(), measurands(),
+			),
+			Phase: optionalProtoValue[pb.Phase](value.Phase(), phases()),
+			Location: optionalProtoValue[pb.Location](
+				value.Location(), locations(),
+			),
+			Unit: optionalProtoValue[pb.UnitOfMeasure](
+				value.Unit(), unitsOfMeasure(),
+			),
+		}
+	}
+
+	return out
+}

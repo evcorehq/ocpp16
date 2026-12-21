@@ -78,7 +78,8 @@ go get github.com/evcorehq/ocpp16
 | [`decider`](decider) | The Decider port: business answers from the CSMS |
 | [`outbound`](outbound) | The Calls of the nine Core operations that the Central System initiates, and the decoding of their answers |
 | [`memstore`](memstore) | An in-memory store, safe for concurrent use |
-| [`grpc/command`](grpc/command), [`grpc/events`](grpc/events), [`grpc/data`](grpc/data), [`grpc/decider`](grpc/decider) | The gRPC side of the OCPP 1.6 APIs, empty until M1 |
+| [`grpc/decider`](grpc/decider) | The Decider client: implements the `decider` port over the DeciderService of the CSMS (gRPC) |
+| [`grpc/command`](grpc/command), [`grpc/events`](grpc/events), [`grpc/data`](grpc/data) | The gRPC servers of the OCPP 1.6 APIs, empty until M1 fills them |
 
 The domain packages (`chargepoint`, `transaction`, `events`) import only the
 standard library and the OCPP 1.6 primitive libraries. A depguard rule in
@@ -124,6 +125,8 @@ The standard library comes first. This module uses only these modules:
 | [`github.com/evcorehq/ocpp16types`](https://github.com/evcorehq/ocpp16types) v1.2.0 | The types of chapter 7 |
 | [`github.com/evcorehq/ocpp16messages`](https://github.com/evcorehq/ocpp16messages) v1.3.0 | The messages of chapter 6 |
 | [`github.com/evcorehq/ocpp16j`](https://github.com/evcorehq/ocpp16j) v1.1.0 | OCPP-J 1.6: the Call, CallResult and CallError of each message, and the strict check of each payload |
+| [`github.com/evcorehq/ocppapi`](https://github.com/evcorehq/ocppapi) | The protos of the Command, Events and Decider APIs, for the adapters under `grpc/` (ADR 0014) |
+| [`google.golang.org/grpc`](https://pkg.go.dev/google.golang.org/grpc), [`google.golang.org/protobuf`](https://pkg.go.dev/google.golang.org/protobuf) | gRPC and protobuf for those adapters (plan decision D5). The domain packages never import them |
 
 `ocppcore` (session mechanics) joins when the first code imports it.
 

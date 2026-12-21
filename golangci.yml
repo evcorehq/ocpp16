@@ -86,6 +86,10 @@ linters:
             - github.com/evcorehq/ocpp16messages
             - github.com/evcorehq/ocpp16types
             - github.com/evcorehq/ocppcore
+            # The gRPC adapters under grpc/ (plan decision D5).
+            - github.com/evcorehq/ocppapi
+            - google.golang.org/grpc
+            - google.golang.org/protobuf
         # The domain packages import only the standard library, the OCPP 1.6
         # primitive libraries and each other (plan, "Technical stack": full
         # DDD). They know no SQL, gRPC, queue, websocket or ocppcore.
