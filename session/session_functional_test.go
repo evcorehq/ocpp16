@@ -471,6 +471,93 @@ func TestCall_SendFails(t *testing.T) {
 }
 
 // A second Open of the same connection keeps its session.
+// A CALL of the Central System that comes while a CALL of the Charge
+// Point is being handled waits for it, so neither saves over the other's
+// session: the CALL of the Central System stays in flight until its answer
+// comes.
+func TestRunner_CallWhileFrameIsHandled(t *testing.T) {
+	t.Parallel()
+
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	fix := newFixture(t, longWait)
+	answer := fix.runner.config.Handle
+	fix.runner.config.Handle = func(
+		ctx context.Context,
+		chargePoint chargepoint.Identity,
+		call ocpp16j.Call,
+		receivedAt time.Time,
+	) (ocpp16j.Message, error) {
+		close(entered)
+		<-release
+
+		return answer(ctx, chargePoint, call, receivedAt)
+	}
+
+	framed := make(chan error, oneFrame)
+
+	go func() {
+		framed <- fix.runner.Frame(
+			context.Background(), conn(firstConn), []byte(heartbeatCall),
+			time.Now(),
+		)
+	}()
+
+	<-entered
+
+	reset := fix.callAsync(
+		newCall(t, resetId, ocpp16j.ActionReset, resetPayload),
+	)
+
+	time.Sleep(shortWait)
+	close(release)
+
+	err := <-framed
+	if err != nil {
+		t.Fatalf("Frame: %v", err)
+	}
+
+	fix.sent.waitFor(t, twoFrames)
+	fix.frame(t, resetResult)
+
+	got := <-reset
+	if got.err != nil {
+		t.Fatalf("Call: %v; sent %v", got.err, fix.sent.all())
+	}
+}
+
+// Handle that returns no message leaves the CALL untaken, so its next
+// delivery is handled again.
+func TestFrame_HandleWithoutReply(t *testing.T) {
+	t.Parallel()
+
+	sent := &sentFrames{frames: nil, err: nil, mu: sync.Mutex{}}
+	runner := New(Config{
+		Store:  new(ocppcore.MemoryStore),
+		Sender: sent,
+		Handle: func(
+			context.Context, chargepoint.Identity, ocpp16j.Call, time.Time,
+		) (ocpp16j.Message, error) {
+			return nil, errBroken
+		},
+		Lock:    nil,
+		Timeout: longWait,
+		Now:     nil,
+	})
+
+	err := runner.Frame(
+		context.Background(), conn(firstConn), []byte(heartbeatCall),
+		time.Now(),
+	)
+	if !errors.Is(err, errBroken) || !errors.Is(err, errNoReply) {
+		t.Errorf("Frame: %v, want %v and %v", err, errBroken, errNoReply)
+	}
+
+	if len(sent.all()) != noFrames {
+		t.Errorf("sent %v, want nothing", sent.all())
+	}
+}
+
 func TestOpen_Repeated(t *testing.T) {
 	t.Parallel()
 
