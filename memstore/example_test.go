@@ -1,3 +1,5 @@
+//go:build !functional && !integration
+
 package memstore_test
 
 import (
