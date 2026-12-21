@@ -137,9 +137,9 @@ The `Makefile` is the same in every Go repository of the engine.
 - **Open points.** When the plan leaves a point open that changes an API,
   stored data or a certification result, write your reading as "Proposal"
   in the ADR or pull request. Do not settle it alone.
-- **Generated code.** Files from sqlc or buf are generated: change the
-  `.sql` or `.proto` source and generate them again. Do not edit them by
-  hand. golangci-lint skips them.
+- **Generated code.** Files from buf are generated: change the `.proto`
+  source and generate them again. Do not edit them by hand. golangci-lint
+  skips them. This module holds no SQL (see above).
 - **Branches** follow [Conventional Branch](https://conventionalbranch.org/):
   `feature/`, `bugfix/`, `hotfix/`, `release/` or `chore/`, then a short
   description in lower case with hyphens.

@@ -71,7 +71,7 @@ go get github.com/evcorehq/ocpp16
 
 | Package | What it holds |
 | --- | --- |
-| [`chargepoint`](chargepoint) | The Charge Point aggregate (Proposal): identity, registration status, last BootNotification |
+| [`chargepoint`](chargepoint) | The Charge Point aggregate (Proposal): identity, registration status, last BootNotification, last status of each connector, newest meter value of each connector outside a transaction, and the DataTransfer event |
 | [`transaction`](transaction) | The transaction aggregate (Proposal): StartTransaction and StopTransaction of a Charge Point |
 | [`events`](events) | The event type and the events port |
 | [`store`](store) | The repositories of the aggregates, a port |
