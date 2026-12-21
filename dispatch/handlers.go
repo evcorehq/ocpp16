@@ -362,6 +362,11 @@ func handleStartTransaction(
 // handleStatusNotification records a StatusNotification.req (OCPP 1.6,
 // section 4.9). A report older than the stored one changes nothing and is
 // not saved. The answer has no fields (section 6.48).
+//
+// The time of receipt is the Dispatcher's clock. A frame that the gateway
+// held while the core was away arrives later than the Charge Point sent it,
+// which moves the time of a report without timestamp (section 6.47). Known
+// gap until the gateway contract carries the time it received the frame.
 func handleStatusNotification(
 	ctx context.Context,
 	dispatcher *Dispatcher,
