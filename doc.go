@@ -43,6 +43,8 @@
 //   - store: the repositories of the aggregates, a port.
 //   - decider: the Decider, the port through which the CSMS gives business
 //     answers.
+//   - outbound: the Calls of the Core operations that the Central System
+//     initiates (chapter 5), and the decoding of their answers.
 //   - memstore: an in-memory store, for tests and embedders.
 //   - grpc/command, grpc/events, grpc/data, grpc/decider: the gRPC servers
 //     and the Decider client of the OCPP 1.6 APIs, empty until M1.

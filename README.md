@@ -76,6 +76,7 @@ go get github.com/evcorehq/ocpp16
 | [`events`](events) | The event type and the events port |
 | [`store`](store) | The repositories of the aggregates, a port |
 | [`decider`](decider) | The Decider port: business answers from the CSMS |
+| [`outbound`](outbound) | The Calls of the nine Core operations that the Central System initiates, and the decoding of their answers |
 | [`memstore`](memstore) | An in-memory store, safe for concurrent use |
 | [`grpc/command`](grpc/command), [`grpc/events`](grpc/events), [`grpc/data`](grpc/data), [`grpc/decider`](grpc/decider) | The gRPC side of the OCPP 1.6 APIs, empty until M1 |
 
@@ -101,6 +102,19 @@ memory := memstore.New()
 err = memory.SaveChargePoint(ctx, chargePoint, event)
 ```
 
+The Central System asks a Charge Point for a hard reset (section 5.14):
+
+```go
+request, err := reset.NewReq(reset.ReqFields{Type: ocpp16types.ResetTypeHard})
+if err != nil {
+    return err
+}
+
+call, err := outbound.NewCall(uniqueId, request) // [2,"<id>","Reset",{"type":"Hard"}]
+// Send the call. When the CALLRESULT comes back:
+conf, err := outbound.DecodeConf(call.Action(), result.Payload()) // a reset.Conf
+```
+
 ## Dependencies
 
 The standard library comes first. This module uses only these modules:
@@ -109,9 +123,9 @@ The standard library comes first. This module uses only these modules:
 | --- | --- |
 | [`github.com/evcorehq/ocpp16types`](https://github.com/evcorehq/ocpp16types) v1.2.0 | The types of chapter 7 |
 | [`github.com/evcorehq/ocpp16messages`](https://github.com/evcorehq/ocpp16messages) v1.3.0 | The messages of chapter 6 |
+| [`github.com/evcorehq/ocpp16j`](https://github.com/evcorehq/ocpp16j) v1.1.0 | OCPP-J 1.6: the Call, CallResult and CallError of each message, and the strict check of each payload |
 
-`ocpp16j` (OCPP-J 1.6) and `ocppcore` (session mechanics) join when the
-first code imports them.
+`ocppcore` (session mechanics) joins when the first code imports it.
 
 ## Tests
 

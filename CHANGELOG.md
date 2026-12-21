@@ -18,6 +18,13 @@ with the section names of Conventional Changelog. The project follows
 
 ### Features
 
+- Package `outbound`: `NewCall` builds the Call of each of the nine Core
+  operations that the Central System initiates (OCPP 1.6 chapter 5 and
+  section 3.3) from its ocpp16messages request, with the Action of the
+  request (OCPP-J 1.6, section 4.2.1). `DecodeConf` reads the Payload of the
+  CALLRESULT as the confirmation of that Action, with the strict checks of
+  ocpp16j. `ErrUnsupportedAction` reports any other Action.
+
 - The package layout of the OCPP 1.6 engine. Domain: `chargepoint` (the
   Charge Point aggregate, with `Boot` for BootNotification, section 4.2),
   `transaction` (the transaction aggregate, with `Start` and `Stop`,
