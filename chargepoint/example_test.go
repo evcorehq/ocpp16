@@ -12,8 +12,10 @@ import (
 )
 
 // A Charge Point sends BootNotification.req, and the Central System
-// accepts it.
+// accepts it with a heartbeat interval of 300 seconds.
 func ExampleChargePoint_Boot() {
+	const heartbeatSeconds = 300
+
 	vendor, err := types.NewCiString20Type("VendorX")
 	if err != nil {
 		fmt.Println(err)
@@ -40,10 +42,32 @@ func ExampleChargePoint_Boot() {
 		MeterType:               nil,
 	})
 
-	chargePoint, event, err := chargepoint.New("CP001").Boot(
-		request,
-		types.RegistrationStatusAccepted,
-	)
+	currentTime, err := types.NewDateTime("2026-12-21T10:00:00Z")
+	if err != nil {
+		fmt.Println(err)
+
+		return
+	}
+
+	interval, err := types.NewInteger(heartbeatSeconds)
+	if err != nil {
+		fmt.Println(err)
+
+		return
+	}
+
+	response, err := bootnotification.NewConf(bootnotification.ConfFields{
+		CurrentTime: currentTime,
+		Interval:    interval,
+		Status:      types.RegistrationStatusAccepted,
+	})
+	if err != nil {
+		fmt.Println(err)
+
+		return
+	}
+
+	chargePoint, event, err := chargepoint.New("CP001").Boot(request, response)
 	if err != nil {
 		fmt.Println(err)
 
@@ -51,10 +75,10 @@ func ExampleChargePoint_Boot() {
 	}
 
 	fmt.Println(chargePoint.RegistrationStatus())
-	fmt.Println(event.EventName())
+	fmt.Println(event.EventName(), event.Response.Interval())
 	// Output:
 	// Accepted
-	// ChargePointBooted
+	// ChargePointBooted 300
 }
 
 // A connector reports Charging, then a late StatusNotification.req with an

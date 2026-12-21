@@ -136,14 +136,17 @@ func (t Transaction) RecordMeterValues(
 	}, nil
 }
 
-// Stop records a StopTransaction.req (OCPP 1.6, section 4.10) and returns
-// the new state and its event.
+// Stop records a StopTransaction.req and the StopTransaction.conf that the
+// Central System answers with (OCPP 1.6, section 4.10), and returns the new
+// state and its event. The event carries the response, with the optional
+// idTagInfo that the CSMS gave.
 //
 // It returns [ErrTransactionIdMismatch] when the request names another
 // transactionId, and [ErrStopped] when the transaction has already stopped.
 // On an error the transaction is unchanged.
 func (t Transaction) Stop(
 	request stoptransaction.Req,
+	response stoptransaction.Conf,
 ) (Transaction, Stopped, error) {
 	if request.TransactionId().Value() != t.TransactionId().Value() {
 		return t, Stopped{}, fmt.Errorf(
@@ -160,5 +163,9 @@ func (t Transaction) Stop(
 
 	t.stop = &request
 
-	return t, Stopped{ChargePoint: t.chargePoint, Request: request}, nil
+	return t, Stopped{
+		ChargePoint: t.chargePoint,
+		Request:     request,
+		Response:    response,
+	}, nil
 }
