@@ -215,22 +215,19 @@ CI runs the same commands. Run `make check` before pushing.
 ## This repository
 
 - Category: engine. Coverage floor: 70%. There is no `cmd/*` here.
-- Levels: unit and functional. Integration: none yet; the first test that
-  needs PostgreSQL comes with the first sqlc query, on
-  `github.com/evcorehq/testkit/testdb`. End-to-end: none here; Octane
+- Levels: unit and functional. Integration: none. This module holds no
+  SQL: the core, `github.com/evcorehq/ocpp`, owns the PostgreSQL adapter of
+  the store port and its integration tests (ADR 0027 there). End-to-end:
+  none here; Octane
   stories, run by `ocpp-conformance`, drive the running engine.
 - Unit tests: `chargepoint` and `transaction` (the aggregates, pure domain
   code).
 - Functional tests:
   - `memstore/memstore_functional_test.go`: the in-memory store, with a
     test event type as the double of a domain event.
-  - `postgres/postgres_functional_test.go`: `Migrations` holds the embedded
-    migration files, read through `io/fs`, and the first one creates the
-    schema.
 - Packages without statements to cover (`decider`, `events`, `store`,
   `grpc/*`) have no tests: they hold interfaces or only a package comment.
-- Obligations registry: empty. The first serialized invariant or growing
-  listing in `postgres` starts it.
+- Obligations registry: empty. This module has no database code.
 - Fuzz targets: none yet. No package here parses station or API input; the
   OCPP-J parser is fuzzed in `ocpp16j`.
 - Benchmarks: none. No named hot path lives here yet.

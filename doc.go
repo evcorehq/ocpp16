@@ -44,9 +44,14 @@
 //   - decider: the Decider, the port through which the CSMS gives business
 //     answers.
 //   - memstore: an in-memory store, for tests and embedders.
-//   - postgres: the PostgreSQL adapter, with sqlc queries and migrations.
 //   - grpc/command, grpc/events, grpc/data, grpc/decider: the gRPC servers
 //     and the Decider client of the OCPP 1.6 APIs, empty until M1.
+//
+// The module holds no SQL. The core of the evcore OCPP engine
+// (github.com/evcorehq/ocpp) owns the one data model that every OCPP
+// version shares, and implements the store port on PostgreSQL (ADR 0027 in
+// evcorehq/ocpp). Used on its own, the module runs on memstore, or on an
+// adapter that the embedder writes for the store port.
 //
 // # Errors
 //

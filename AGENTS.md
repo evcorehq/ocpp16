@@ -17,7 +17,7 @@ and any other project can use it on its own. It holds:
   the events.
 - An in-memory store.
 - Sub-packages that an embedder imports only when it needs them: the gRPC
-  servers of the OCPP 1.6 APIs and the PostgreSQL adapter.
+  servers of the OCPP 1.6 APIs.
 
 It holds nothing else:
 
@@ -33,6 +33,9 @@ It holds nothing else:
 - WebSocket connections belong to
   [`ocppj-ws`](https://github.com/evcorehq/ocppj-ws) and the gateway.
 - Business answers, idTags, users, tariffs and billing belong to the CSMS.
+- SQL, migrations and the PostgreSQL adapter of the store port belong to
+  the core, [`evcorehq/ocpp`](https://github.com/evcorehq/ocpp), which owns
+  the data model that every OCPP version shares (its ADR 0027).
 
 Do not check a rule of chapter 6 or 7, or of OCPP-J, again here. Call the
 library that owns it.
@@ -69,7 +72,7 @@ reading the spec.
   Docker. The integration tests start PostgreSQL 19 in a container with
   Testcontainers ([docs/testing.md](docs/testing.md) section 5). Without
   Docker, a plain `go test ./...` skips them. This repository has no
-  integration test yet.
+  integration test.
 
 `make api-diff` and `make release-check` download their tools with `go run`.
 
