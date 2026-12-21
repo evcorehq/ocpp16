@@ -34,7 +34,7 @@ type Identity string
 //
 // A ChargePoint is a value. Its methods never change the receiver: each one
 // returns the new state, so a caller that drops the result keeps the old
-// state.
+// state. A ChargePoint is not comparable with ==; compare its accessors.
 type ChargePoint struct {
 	identity           Identity
 	registrationStatus types.RegistrationStatus
