@@ -19,10 +19,14 @@ const unset time.Duration = 0
 // oneAnswer is the room of a waiter's channel: it gets one answer.
 const oneAnswer = 1
 
+// none is the count of users of a station lock that nobody holds.
+const none = 0
+
 // Error formats of the package.
 const (
 	wrapSession = "session: %w"
 	wrapLoad    = "session: load: %w"
+	wrapAction  = "session: %s: %w"
 )
 
 // Subprotocol is the WebSocket subprotocol of OCPP 1.6 over JSON (OCPP-J
@@ -45,6 +49,10 @@ var (
 	// and the station's own timeout covers it.
 	ErrMalformed = errors.New("malformed OCPP-J frame")
 )
+
+// errNoReply reports a HandleFunc that returned no message. The CALL is
+// not taken, so its next delivery is handled again.
+var errNoReply = errors.New("handler returned no answer")
 
 // Connection names one WebSocket connection of a Charge Point.
 type Connection struct {
@@ -78,7 +86,10 @@ type HandleFunc func(
 // LockFunc keeps the frames of the Charge Point from being handled until
 // unlock is called, so a CALL of the Central System never overtakes the
 // answer to a CALL of the Charge Point that is still being handled
-// (OCPP-J 1.6 section 4.1.1). The queue port of the engine gives one.
+// (OCPP-J 1.6 section 4.1.1). The queue port of the engine gives one: the
+// lock of its consumer, which every frame of the Charge Point already
+// holds while it is handled. So only [Runner.Call] takes it; the frame
+// path taking it again would wait for itself.
 type LockFunc func(
 	ctx context.Context,
 	identity string,
@@ -92,9 +103,11 @@ type Config struct {
 	Sender Sender
 	// Handle answers the CALLs of the Charge Points.
 	Handle HandleFunc
-	// Lock holds a Charge Point while [Runner.Call] sends a CALL. Nil
-	// means no lock, for a caller that serializes the work of each Charge
-	// Point itself.
+	// Lock holds a Charge Point across core instances while [Runner.Call]
+	// sends a CALL. Nil means no such lock, for one core instance. In
+	// either case the Runner orders the work of each Charge Point in its
+	// own process, so Open, Closed, Frame and Call never save over each
+	// other's session.
 	Lock LockFunc
 	// Timeout is how long a CALL in either direction waits for its
 	// answer. Zero means [ocppcore.ResponseTimeout].
@@ -116,12 +129,23 @@ type waitKey struct {
 	messageId string
 }
 
+// stationLock orders the work on one Charge Point's session in the
+// process. users counts the holders and waiters, so the Runner forgets
+// the lock when nobody uses it.
+type stationLock struct {
+	users int
+	mu    sync.Mutex
+}
+
 // Runner runs the OCPP-J sessions of Charge Point connections. It is safe
 // for concurrent use when its ports are. Use [New].
 type Runner struct {
 	config  Config
 	waiters map[waitKey]chan answer
-	mu      sync.Mutex
+	// stations holds a lock per Charge Point that is being worked on.
+	stations map[string]*stationLock
+	// mu guards waiters and stations.
+	mu sync.Mutex
 }
 
 // New returns a Runner with the given Config.
@@ -135,9 +159,10 @@ func New(config Config) *Runner {
 	}
 
 	return &Runner{
-		config:  config,
-		waiters: make(map[waitKey]chan answer),
-		mu:      sync.Mutex{},
+		config:   config,
+		waiters:  make(map[waitKey]chan answer),
+		stations: make(map[string]*stationLock),
+		mu:       sync.Mutex{},
 	}
 }
 
@@ -145,6 +170,9 @@ func New(config Config) *Runner {
 // Open of the same connection keeps its session. A newer connection of the
 // same Charge Point replaces the session of the older one.
 func (r *Runner) Open(ctx context.Context, conn Connection) error {
+	release := r.hold(conn.Identity)
+	defer release()
+
 	current, err := r.config.Store.Load(ctx, key(conn.Identity))
 	if err == nil && current.ConnectionId == conn.ConnectionId {
 		return nil
@@ -165,6 +193,9 @@ func (r *Runner) Open(ctx context.Context, conn Connection) error {
 // Closed ends the session of a connection. Every caller of [Runner.Call]
 // that waits for an answer from the Charge Point gets ErrOffline.
 func (r *Runner) Closed(ctx context.Context, conn Connection) error {
+	release := r.hold(conn.Identity)
+	defer release()
+
 	r.failWaiters(conn.Identity)
 
 	err := r.config.Store.Delete(ctx, key(conn.Identity), conn.ConnectionId)
@@ -203,6 +234,9 @@ func (r *Runner) Frame(
 		return fmt.Errorf("%w: %w", ErrMalformed, err)
 	default:
 	}
+
+	release := r.hold(conn.Identity)
+	defer release()
 
 	if call, ok := msg.(ocpp16j.Call); ok {
 		return r.receive(ctx, conn, call, receivedAt)
@@ -252,7 +286,7 @@ func (r *Runner) Call(
 	case got := <-answers:
 		return got.message, got.err
 	case <-timer.C:
-		return nil, fmt.Errorf("session: %s: %w", call.Action(), ErrNoAnswer)
+		return nil, fmt.Errorf(wrapAction, call.Action(), ErrNoAnswer)
 	case <-ctx.Done():
 		return nil, fmt.Errorf(wrapSession, ctx.Err())
 	}
@@ -273,6 +307,9 @@ func (r *Runner) enqueue(
 
 		defer func() { err = errors.Join(err, unlock(ctx)) }()
 	}
+
+	release := r.hold(identity)
+	defer release()
 
 	current, err := r.load(ctx, identity)
 	if err != nil {
@@ -336,6 +373,11 @@ func (r *Runner) receive(
 	reply, handleErr := r.config.Handle(
 		ctx, chargepoint.Identity(conn.Identity), call, receivedAt,
 	)
+	if reply == nil {
+		return errors.Join(handleErr, fmt.Errorf(
+			wrapAction, call.Action(), errNoReply,
+		))
+	}
 
 	frame, err := reply.MarshalJSON()
 	if err != nil {
@@ -434,7 +476,7 @@ func (r *Runner) expire(current ocppcore.Session) ocppcore.Session {
 		r.deliver(
 			waitKey{identity: current.Identity, messageId: call.MessageId},
 			answer{message: nil, err: fmt.Errorf(
-				"session: %s: %w", call.Action, ErrNoAnswer,
+				wrapAction, call.Action, ErrNoAnswer,
 			)},
 		)
 	}
@@ -484,6 +526,38 @@ func (r *Runner) newSession(conn Connection) ocppcore.Session {
 		ToStation:    noCall,
 		FromStation:  nil,
 		Outbox:       nil,
+	}
+}
+
+// hold takes the in-process lock of the Charge Point and returns the
+// function that gives it back.
+func (r *Runner) hold(identity string) func() {
+	stationKey := key(identity)
+
+	r.mu.Lock()
+
+	station, ok := r.stations[stationKey]
+	if !ok {
+		station = &stationLock{users: none, mu: sync.Mutex{}}
+		r.stations[stationKey] = station
+	}
+
+	station.users++
+	r.mu.Unlock()
+
+	station.mu.Lock()
+
+	return func() {
+		station.mu.Unlock()
+
+		r.mu.Lock()
+
+		station.users--
+		if station.users == none {
+			delete(r.stations, stationKey)
+		}
+
+		r.mu.Unlock()
 	}
 }
 
