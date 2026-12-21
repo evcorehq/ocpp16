@@ -73,6 +73,13 @@ linters:
         - github.com/evcorehq/ocpp201messages/*
         - github.com/evcorehq/ocpp21types
         - github.com/evcorehq/ocpp21messages/*
+        - github.com/evcorehq/ocpp16j
+        # The internal conversions already name the field in their errors.
+        - github.com/evcorehq/ocpp16/grpc/internal/*
+        # A gRPC status error is the answer of the API: its code must
+        # reach the client as it is.
+        - google.golang.org/grpc/status
+        - google.golang.org/grpc/internal/status
     depguard:
       rules:
         main:
