@@ -27,8 +27,11 @@ What it does:
 - It sends the operations that a Central System initiates (chapter 5), such
   as RemoteStartTransaction and ChangeConfiguration.
 - It keeps the protocol state that each Charge Point reports, in a store.
-  An in-memory store comes with the module. A PostgreSQL adapter is a
-  sub-package, so an embedder that does not use it does not import it.
+  An in-memory store comes with the module. The module holds no SQL: the
+  core of the engine, [`evcorehq/ocpp`](https://github.com/evcorehq/ocpp),
+  owns the one data model that all OCPP versions share and implements the
+  store port on PostgreSQL (its ADR 0027). Another project can write its
+  own adapter for the store port.
 
 | `ocpp16` never does this | It lives here |
 | --- | --- |
@@ -74,7 +77,6 @@ go get github.com/evcorehq/ocpp16
 | [`store`](store) | The repositories of the aggregates, a port |
 | [`decider`](decider) | The Decider port: business answers from the CSMS |
 | [`memstore`](memstore) | An in-memory store, safe for concurrent use |
-| [`postgres`](postgres) | The PostgreSQL adapter: `sqlc.yaml`, `queries/`, `migrations/` |
 | [`grpc/command`](grpc/command), [`grpc/events`](grpc/events), [`grpc/data`](grpc/data), [`grpc/decider`](grpc/decider) | The gRPC side of the OCPP 1.6 APIs, empty until M1 |
 
 The domain packages (`chargepoint`, `transaction`, `events`) import only the
@@ -117,7 +119,7 @@ first code imports them.
 what a change owes, and how to run each level. Unit tests are `*_test.go`,
 functional tests `*_functional_test.go`, integration tests
 `*_integration_test.go`; each file's build constraint matches its name.
-This repository has no integration test yet, so no test needs Docker.
+This repository has no integration test, so no test needs Docker.
 
 ```sh
 make check          # Lint, unit, functional and integration tests, build

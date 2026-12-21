@@ -8,6 +8,14 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+### ⚠ BREAKING CHANGES
+
+- Remove the `postgres` package: its sqlc config, its first migration,
+  `Migrations` and `Schema`. The core, `github.com/evcorehq/ocpp`, owns the
+  one data model that every OCPP version shares and implements the store
+  port on PostgreSQL (ADR 0027 in evcorehq/ocpp). This module keeps the
+  store port and `memstore`.
+
 ### Features
 
 - The package layout of the OCPP 1.6 engine. Domain: `chargepoint` (the
