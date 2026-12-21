@@ -295,6 +295,35 @@ func TestHandleCall_DataTransfer(t *testing.T) {
 	}
 }
 
+// Without a Decider the Central System implements no vendorId, so
+// DataTransfer gets UnknownVendorId (OCPP 1.6, section 4.3). A Decider that
+// gives no answer gets the fallback of ADR 0017, CALLERROR InternalError,
+// and nothing is saved.
+func TestHandleCall_DataTransferWithoutAnswer(t *testing.T) {
+	t.Parallel()
+
+	payload := `{"vendorId":"com.example"}`
+
+	mustHandle(t, newDispatcher(memstore.New(), nil),
+		ocpp16j.ActionDataTransfer, payload,
+		`[3,"19223201",{"status":"UnknownVendorId"}]`)
+
+	store := memstore.New()
+
+	answer, err := newDispatcher(
+		store, &fakeDecider{err: errNoAnswer, block: false},
+	).HandleCall(
+		context.Background(), chargePointId,
+		stationCall(t, ocpp16j.ActionDataTransfer, payload),
+	)
+	if err == nil {
+		t.Error("err = nil, want the reason")
+	}
+
+	isInternalError(t, answer)
+	checkEvents(t, store)
+}
+
 // StatusNotification is stored as reported, and an older report changes
 // nothing (OCPP 1.6, section 4.9). The answer has no fields (section 6.48).
 func TestHandleCall_StatusNotification(t *testing.T) {

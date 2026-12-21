@@ -180,24 +180,20 @@ func TestHandleCall_Heartbeat(t *testing.T) {
 	}
 }
 
-// Without a Decider, Authorize and DataTransfer have no fallback: the
-// Central System answers CALLERROR InternalError (ADR 0017) and reports why.
+// Without a Decider, Authorize has no fallback: the Central System answers
+// CALLERROR InternalError (ADR 0017) and reports why.
 func TestHandleCall_NoDecider(t *testing.T) {
 	t.Parallel()
 
-	for action, payload := range map[ocpp16j.Action]string{
-		ocpp16j.ActionAuthorize:    `{"idTag":"B4A63CDF"}`,
-		ocpp16j.ActionDataTransfer: `{"vendorId":"com.example"}`,
-	} {
-		answer, err := withoutStore().HandleCall(
-			context.Background(), station, newCall(t, action, payload),
-		)
-		if err == nil {
-			t.Errorf("%s: err = nil, want the reason", action)
-		}
-
-		checkInternalError(t, answer)
+	answer, err := withoutStore().HandleCall(
+		context.Background(), station,
+		newCall(t, ocpp16j.ActionAuthorize, `{"idTag":"B4A63CDF"}`),
+	)
+	if err == nil {
+		t.Error("err = nil, want the reason")
 	}
+
+	checkInternalError(t, answer)
 }
 
 const (

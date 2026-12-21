@@ -56,7 +56,8 @@ with the section names of Conventional Changelog. The project follows
   one it does not handle gets NotSupported. Business answers come from the
   Decider within `DeciderTimeout`; without one it sends the fallback of
   ADR 0017: BootNotification Pending with `BootRetryInterval`, CALLERROR
-  InternalError for the others. It stores the reported state through the
+  InternalError for the others. Without a Decider, DataTransfer gets
+  UnknownVendorId (section 4.3). It stores the reported state through the
   store port.
 
 - `chargepoint` keeps the state that a Charge Point reports, and never lets

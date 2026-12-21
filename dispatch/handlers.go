@@ -130,10 +130,18 @@ func (d *Dispatcher) bootAnswer(
 	return types.RegistrationStatusPending, interval, nil
 }
 
-// handleDataTransfer answers a DataTransfer.req with the answer of the
-// Decider (OCPP 1.6, section 4.3), and records both, untouched, as a
-// [chargepoint.DataTransferred] event. Without an answer it sends CALLERROR
-// InternalError.
+// handleDataTransfer answers a DataTransfer.req (OCPP 1.6, section 4.3) and
+// records the request and the answer, untouched, as a
+// [chargepoint.DataTransferred] event.
+//
+// The answer comes from the Decider, which answers UnknownVendorId itself
+// for a vendorId it has no handler for. Without a Decider the Central
+// System implements no vendorId, so it answers UnknownVendorId: "If the
+// recipient of the request has no implementation for the specific vendorId
+// it SHALL return a status 'UnknownVendor' and the data element SHALL not
+// be present" (section 4.3; the enum value is UnknownVendorId, section
+// 7.23). A Decider that is set but gives no answer gets the fallback of
+// ADR 0017: CALLERROR InternalError.
 func handleDataTransfer(
 	ctx context.Context,
 	dispatcher *Dispatcher,
@@ -145,15 +153,9 @@ func handleDataTransfer(
 		return nil, fmt.Errorf("dispatch: DataTransfer.req: %w", err)
 	}
 
-	conf, answered := decide(ctx, dispatcher,
-		func(ctx context.Context, csms decider.Decider) (
-			datatransfer.Conf, error,
-		) {
-			return csms.DataTransfer(ctx, identity, request)
-		},
-	)
-	if !answered {
-		return nil, fmt.Errorf("dispatch: DataTransfer: %w", errNoAnswer)
+	conf, err := dispatcher.dataTransferAnswer(ctx, identity, request)
+	if err != nil {
+		return nil, err
 	}
 
 	chargePoint, err := dispatcher.chargePoint(ctx, identity)
@@ -175,6 +177,43 @@ func handleDataTransfer(
 	}
 
 	return encode(conf)
+}
+
+// dataTransferAnswer returns the DataTransfer.conf: the answer of the
+// Decider, or UnknownVendorId when no Decider is set.
+func (d *Dispatcher) dataTransferAnswer(
+	ctx context.Context,
+	identity chargepoint.Identity,
+	request datatransfer.Req,
+) (datatransfer.Conf, error) {
+	if d.decider == nil {
+		conf, err := datatransfer.NewConf(datatransfer.ConfFields{
+			Status: types.DataTransferStatusUnknownVendorId,
+			Data:   nil,
+		})
+		if err != nil {
+			return datatransfer.Conf{}, fmt.Errorf(
+				"dispatch: DataTransfer.conf: %w", err,
+			)
+		}
+
+		return conf, nil
+	}
+
+	conf, answered := decide(ctx, d,
+		func(ctx context.Context, csms decider.Decider) (
+			datatransfer.Conf, error,
+		) {
+			return csms.DataTransfer(ctx, identity, request)
+		},
+	)
+	if !answered {
+		return datatransfer.Conf{}, fmt.Errorf(
+			"dispatch: DataTransfer: %w", errNoAnswer,
+		)
+	}
+
+	return conf, nil
 }
 
 // handleHeartbeat answers a Heartbeat.req with the current time of the
