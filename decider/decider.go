@@ -17,6 +17,10 @@ import (
 // Each method returns an error when the CSMS gives no answer, for example
 // when ctx ends. The engine then sends the spec fallback (ADR 0017 in
 // evcorehq/ocpp).
+//
+// Every method must return as soon as ctx ends. The engine gives the
+// Decider a deadline below the Charge Point's own timeout; a method that
+// ignores ctx holds the answer past it, and the Charge Point never gets it.
 type Decider interface {
 	// BootNotification answers a BootNotification.req (OCPP 1.6,
 	// section 4.2). The engine uses the status and the interval of the
