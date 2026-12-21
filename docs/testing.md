@@ -226,17 +226,25 @@ CI runs the same commands. Run `make check` before pushing.
   ocppapi protos, and that each spec list follows the proto enum);
   `memstore/memstore_internal_test.go` (the end of the transactionId
   sequence, which a test cannot reach from outside).
+  `dispatch/dispatch_test.go`: the CallError of an unknown or unsupported
+  Action and of each kind of Payload fault (OCPP-J 1.6, Table 7), and the
+  Calls that need neither store nor Decider.
 - Functional tests:
   - `memstore/memstore_functional_test.go`: the in-memory store, with a
     test event type as the double of a domain event.
   - `grpc/decider/client_functional_test.go`: the Decider client against a
     fake DeciderService served on an in-memory gRPC connection (bufconn).
+  - `dispatch/dispatch_functional_test.go`: each handler on `memstore`,
+    with a hand-written Decider that answers like the spec examples, fails
+    or never answers (the fallback of ADR 0017), and a store that cannot
+    save.
 - Packages without statements to cover (`decider`, `events`, `store`,
   `grpc/command`, `grpc/events`, `grpc/data`) have no tests: they hold
   interfaces or only a package comment.
 - Obligations registry: empty. This module has no database code.
-- Fuzz targets: none yet. No package here parses station or API input; the
-  OCPP-J parser is fuzzed in `ocpp16j`.
+- Fuzz targets: `dispatch.FuzzHandleCall` sends any Payload under any
+  Action and checks that the Dispatcher answers the Call with its UniqueId
+  and never panics. The OCPP-J parser itself is fuzzed in `ocpp16j`.
 - Benchmarks: none. No named hot path lives here yet.
 - Race tests: `memstore.TestStore_Concurrent` (the in-memory store under
   concurrent writers and readers) and

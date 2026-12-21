@@ -77,6 +77,7 @@ go get github.com/evcorehq/ocpp16
 | [`store`](store) | The repositories of the aggregates, and the transactionId sequence, a port |
 | [`decider`](decider) | The Decider port: business answers from the CSMS |
 | [`outbound`](outbound) | The Calls of the nine Core operations that the Central System initiates, and the decoding of their answers |
+| [`dispatch`](dispatch) | The answers to the eight Core operations that a Charge Point initiates, with the CallError of OCPP-J 1.6 and the Decider fallback |
 | [`memstore`](memstore) | An in-memory store, safe for concurrent use |
 | [`grpc/decider`](grpc/decider) | The Decider client: implements the `decider` port over the DeciderService of the CSMS (gRPC) |
 | [`grpc/command`](grpc/command), [`grpc/events`](grpc/events), [`grpc/data`](grpc/data) | The gRPC servers of the OCPP 1.6 APIs, empty until M1 fills them |

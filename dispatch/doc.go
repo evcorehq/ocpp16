@@ -1,0 +1,51 @@
+// Package dispatch answers the Core operations that a Charge Point
+// initiates.
+//
+// OCPP 1.6 chapter 4 lists the operations that a Charge Point initiates.
+// The Core profile (section 3.3, Table 2) holds eight of them: Authorize,
+// BootNotification, DataTransfer, Heartbeat, MeterValues, StartTransaction,
+// StatusNotification and StopTransaction.
+//
+// [Dispatcher.HandleCall] takes one OCPP-J Call of a Charge Point and
+// returns the message that answers it: a CallResult with the .conf of the
+// Action, or a CallError (OCPP-J 1.6, section 4.2). It reads the Payload
+// with the strict checks of github.com/evcorehq/ocpp16j, calls the handler
+// of the Action, which applies the domain and asks the CSMS through the
+// Decider where the answer is a business answer, and saves the new state
+// with its events in the store.
+//
+// # CallError
+//
+// A CallError answers a Call that the Central System cannot handle (OCPP-J
+// 1.6, section 4.2.3, Table 7; errata v1.0, item 3.2):
+//
+//   - An Action that is not one of the 28 Actions of OCPP 1.6:
+//     NotImplemented, "Requested Action is not known by receiver".
+//   - An Action of OCPP 1.6 that this package does not handle, such as an
+//     operation of another feature profile or one that the Central System
+//     initiates: NotSupported, "Requested Action is recognized but not
+//     supported by the receiver".
+//   - A Payload that breaks a rule: the ErrorCode that ocpp16j names for the
+//     first fault, one of FormationViolation, OccurenceConstraintViolation,
+//     TypeConstraintViolation and PropertyConstraintViolation.
+//   - No answer from the Decider where the spec defines no fallback, or a
+//     fault of the store: InternalError, "An internal error occurred and the
+//     receiver was not able to process the requested Action successfully".
+//
+// # The Decider fallback
+//
+// When the Decider gives no answer within [DeciderTimeout], or no Decider is
+// set, the Dispatcher sends the answer the spec defines for that message,
+// and CALLERROR InternalError where the spec defines none (ADR 0017 in
+// evcorehq/ocpp). It never invents a business answer:
+//
+//   - BootNotification: status Pending with the interval
+//     [BootRetryInterval]. Pending means the Central System is not yet
+//     ready to accept the Charge Point (OCPP 1.6, section 7.38).
+//   - StartTransaction and StopTransaction: CALLERROR InternalError. The
+//     Charge Point retries a transaction message (OCPP 1.6, section 3.7.1).
+//   - Authorize and DataTransfer: CALLERROR InternalError.
+//
+// The package keeps no state of its own, opens no connection and never
+// panics, logs or exits.
+package dispatch
