@@ -150,3 +150,37 @@ func unitsOfMeasure() []types.UnitOfMeasure {
 		types.UnitOfMeasurePercent,
 	}
 }
+
+// chargingProfilePurposes lists ChargingProfilePurposeType (section 7.10).
+func chargingProfilePurposes() []types.ChargingProfilePurposeType {
+	return []types.ChargingProfilePurposeType{
+		types.ChargingProfilePurposeTypeChargePointMaxProfile,
+		types.ChargingProfilePurposeTypeTxDefaultProfile,
+		types.ChargingProfilePurposeTypeTxProfile,
+	}
+}
+
+// chargingProfileKinds lists ChargingProfileKindType (section 7.9).
+func chargingProfileKinds() []types.ChargingProfileKindType {
+	return []types.ChargingProfileKindType{
+		types.ChargingProfileKindTypeAbsolute,
+		types.ChargingProfileKindTypeRecurring,
+		types.ChargingProfileKindTypeRelative,
+	}
+}
+
+// recurrencyKinds lists RecurrencyKindType (section 7.37).
+func recurrencyKinds() []types.RecurrencyKindType {
+	return []types.RecurrencyKindType{
+		types.RecurrencyKindTypeDaily,
+		types.RecurrencyKindTypeWeekly,
+	}
+}
+
+// chargingRateUnits lists ChargingRateUnitType (section 7.12).
+func chargingRateUnits() []types.ChargingRateUnitType {
+	return []types.ChargingRateUnitType{
+		types.ChargingRateUnitTypeW,
+		types.ChargingRateUnitTypeA,
+	}
+}

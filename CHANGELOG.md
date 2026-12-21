@@ -21,6 +21,16 @@ with the section names of Conventional Changelog. The project follows
 
 ### Features
 
+- Package `grpc/command`: `Server` serves the OCPP 1.6 CommandService
+  (ocppapi): one RPC for each of the nine Core operations that the Central
+  System initiates (chapter 5). It builds the Call with ocpp16messages,
+  sends it through the `Caller` port of the core, and returns the Charge
+  Point's answer as typed data. Errors: InvalidArgument for a request that
+  breaks the spec, Unavailable for `ErrNotConnected`, DeadlineExceeded for
+  `ErrNoAnswer` or when the context ends, Canceled when it is canceled,
+  Aborted with a `CallError` detail when the Charge Point answers with a
+  CALLERROR, Internal for an answer that breaks the spec.
+
 - Package `grpc/decider`: `Client` implements the `decider` port by calling
   the OCPP 1.6 DeciderService of the CSMS (ocppapi) over gRPC:
   BootNotification, Authorize, StartTransaction, StopTransaction and

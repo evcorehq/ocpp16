@@ -19,11 +19,11 @@ const (
 // protoNumber is the Go type of an ocppapi enum.
 type protoNumber interface{ ~int32 }
 
-// specValue returns the spec value of a proto enum number, from the spec's
+// SpecValue returns the spec value of a proto enum number, from the spec's
 // ordered list of values.
 //
 //nolint:ireturn // S and P are type parameters, not interfaces.
-func specValue[S ~string, P protoNumber](field string, value P, all []S) (
+func SpecValue[S ~string, P protoNumber](field string, value P, all []S) (
 	S,
 	error,
 ) {
@@ -37,11 +37,30 @@ func specValue[S ~string, P protoNumber](field string, value P, all []S) (
 	return all[index], nil
 }
 
-// protoValue returns the proto enum number of a spec value, or UNSPECIFIED
+// OptionalSpecValue returns nil for UNSPECIFIED, and the spec value
+// otherwise.
+func OptionalSpecValue[S ~string, P protoNumber](
+	field string,
+	value P,
+	all []S,
+) (*S, error) {
+	if value == unspecified {
+		return nil, nil //nolint:nilnil // nil means not sent.
+	}
+
+	spec, err := SpecValue(field, value, all)
+	if err != nil {
+		return nil, err
+	}
+
+	return &spec, nil
+}
+
+// ProtoValue returns the proto enum number of a spec value, or UNSPECIFIED
 // when the value is not in the list.
 //
 //nolint:ireturn // S and P are type parameters, not interfaces.
-func protoValue[P protoNumber, S ~string](value S, all []S) P {
+func ProtoValue[P protoNumber, S ~string](value S, all []S) P {
 	for i, spec := range all {
 		if spec == value {
 			return P(i + enumOffset)
@@ -51,14 +70,14 @@ func protoValue[P protoNumber, S ~string](value S, all []S) P {
 	return unspecified
 }
 
-// optionalProtoValue returns UNSPECIFIED for nil, and the proto enum number
+// OptionalProtoValue returns UNSPECIFIED for nil, and the proto enum number
 // otherwise.
 //
 //nolint:ireturn // S and P are type parameters, not interfaces.
-func optionalProtoValue[P protoNumber, S ~string](value *S, all []S) P {
+func OptionalProtoValue[P protoNumber, S ~string](value *S, all []S) P {
 	if value == nil {
 		return unspecified
 	}
 
-	return protoValue[P](*value, all)
+	return ProtoValue[P](*value, all)
 }
