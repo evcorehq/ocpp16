@@ -46,6 +46,11 @@
 //     Charge Point retries a transaction message (OCPP 1.6, section 3.7.1).
 //   - Authorize and DataTransfer: CALLERROR InternalError.
 //
+// One case is not a fallback: with no Decider set, the Central System
+// implements no vendorId, so DataTransfer gets status UnknownVendorId, as
+// section 4.3 says for a recipient "that has no implementation for the
+// specific vendorId".
+//
 // The package keeps no state of its own, opens no connection and never
 // panics, logs or exits.
 package dispatch
