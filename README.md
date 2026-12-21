@@ -81,6 +81,7 @@ go get github.com/evcorehq/ocpp16
 | [`grpc/decider`](grpc/decider) | The Decider client: implements the `decider` port over the DeciderService of the CSMS (gRPC) |
 | [`grpc/command`](grpc/command) | The Command server: serves the CommandService (gRPC), sends each of the nine Core commands to the Charge Point through a `Caller` and returns its answer as typed data |
 | [`grpc/events`](grpc/events), [`grpc/data`](grpc/data) | The gRPC servers of the Events and Data APIs, empty until M1 fills them |
+| [`session`](session) | The OCPP-J session of each Charge Point connection: answers to CALLs, one CALL of the Central System in flight, duplicates and timeouts, on the ocppcore session store |
 
 The domain packages (`chargepoint`, `transaction`, `events`) import only the
 standard library and the OCPP 1.6 primitive libraries. A depguard rule in
