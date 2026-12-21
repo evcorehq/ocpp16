@@ -43,6 +43,8 @@
 //   - store: the repositories of the aggregates, a port.
 //   - decider: the Decider, the port through which the CSMS gives business
 //     answers.
+//   - outbound: the Calls of the Core operations that the Central System
+//     initiates (chapter 5), and the decoding of their answers.
 //   - memstore: an in-memory store, for tests and embedders.
 //   - postgres: the PostgreSQL adapter, with sqlc queries and migrations.
 //   - grpc/command, grpc/events, grpc/data, grpc/decider: the gRPC servers
