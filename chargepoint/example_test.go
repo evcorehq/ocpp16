@@ -7,6 +7,7 @@ import (
 
 	"github.com/evcorehq/ocpp16/chargepoint"
 	"github.com/evcorehq/ocpp16messages/bootnotification"
+	"github.com/evcorehq/ocpp16messages/statusnotification"
 	types "github.com/evcorehq/ocpp16types"
 )
 
@@ -54,4 +55,85 @@ func ExampleChargePoint_Boot() {
 	// Output:
 	// Accepted
 	// ChargePointBooted
+}
+
+// A connector reports Charging, then a late StatusNotification.req with an
+// older timestamp reports Preparing. The older report does not overwrite
+// the newer one.
+func ExampleChargePoint_ReportStatus() {
+	const connector = 1
+
+	connectorId, err := types.NewInteger(connector)
+	if err != nil {
+		fmt.Println(err)
+
+		return
+	}
+
+	charging, err := types.NewDateTime("2026-12-21T10:05:00Z")
+	if err != nil {
+		fmt.Println(err)
+
+		return
+	}
+
+	preparing, err := types.NewDateTime("2026-12-21T10:00:00Z")
+	if err != nil {
+		fmt.Println(err)
+
+		return
+	}
+
+	newer, err := statusnotification.NewReq(statusnotification.ReqFields{
+		ConnectorId:     connectorId,
+		ErrorCode:       types.ChargePointErrorCodeNoError,
+		Info:            nil,
+		Status:          types.ChargePointStatusCharging,
+		Timestamp:       &charging,
+		VendorId:        nil,
+		VendorErrorCode: nil,
+	})
+	if err != nil {
+		fmt.Println(err)
+
+		return
+	}
+
+	older, err := statusnotification.NewReq(statusnotification.ReqFields{
+		ConnectorId:     connectorId,
+		ErrorCode:       types.ChargePointErrorCodeNoError,
+		Info:            nil,
+		Status:          types.ChargePointStatusPreparing,
+		Timestamp:       &preparing,
+		VendorId:        nil,
+		VendorErrorCode: nil,
+	})
+	if err != nil {
+		fmt.Println(err)
+
+		return
+	}
+
+	received, err := types.NewDateTime("2026-12-21T10:06:00Z")
+	if err != nil {
+		fmt.Println(err)
+
+		return
+	}
+
+	receivedAt := received.Value()
+
+	chargePoint, reported := chargepoint.New("CP001").
+		ReportStatus(newer, receivedAt)
+	fmt.Println(len(reported))
+
+	chargePoint, reported = chargePoint.ReportStatus(older, receivedAt)
+	fmt.Println(len(reported))
+
+	report, _ := chargePoint.Status(connectorId)
+	fmt.Println(report.Request.Status())
+	// Output:
+	// 1
+	// 0
+	// Charging
 }

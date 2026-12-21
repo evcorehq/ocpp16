@@ -10,6 +10,9 @@ with the section names of Conventional Changelog. The project follows
 
 ### ⚠ BREAKING CHANGES
 
+- `chargepoint.ChargePoint` is no longer comparable with `==`: it now
+  holds the status and the meter values of each connector in maps.
+  Compare the accessors instead.
 - Remove the `postgres` package: its sqlc config, its first migration,
   `Migrations` and `Schema`. The core, `github.com/evcorehq/ocpp`, owns the
   one data model that every OCPP version shares and implements the store
@@ -44,7 +47,17 @@ with the section names of Conventional Changelog. The project follows
   request (OCPP-J 1.6, section 4.2.1). `DecodeConf` reads the Payload of the
   CALLRESULT as the confirmation of that Action, with the strict checks of
   ocpp16j. `ErrUnsupportedAction` reports any other Action.
-
+- `chargepoint` keeps the state that a Charge Point reports, and never lets
+  an older message overwrite it. `ReportStatus` keeps the last
+  StatusNotification.req of each connector, with its status and error
+  fields as reported (section 4.9); the time of a report is its timestamp,
+  or the time of receipt (section 6.47). `RecordMeterValues` keeps the
+  newest MeterValue of each connector outside a transaction (section 4.7).
+  `DataTransferred` carries a DataTransfer.req and its conf untouched
+  (section 4.3). New read methods `Status` and `LastMeterValue`, and the
+  events `StatusReported`, `MeterValuesRecorded` and `DataTransferred`.
+- `memstore` compares Charge Point identities without regard to case, like
+  the station registry of the core.
 - The package layout of the OCPP 1.6 engine. Domain: `chargepoint` (the
   Charge Point aggregate, with `Boot` for BootNotification, section 4.2),
   `transaction` (the transaction aggregate, with `Start` and `Stop`,
