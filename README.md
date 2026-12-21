@@ -72,9 +72,9 @@ go get github.com/evcorehq/ocpp16
 | Package | What it holds |
 | --- | --- |
 | [`chargepoint`](chargepoint) | The Charge Point aggregate (Proposal): identity, registration status, last BootNotification, last status of each connector, newest meter value of each connector outside a transaction, and the DataTransfer event |
-| [`transaction`](transaction) | The transaction aggregate (Proposal): StartTransaction and StopTransaction of a Charge Point |
+| [`transaction`](transaction) | The transaction aggregate (Proposal): StartTransaction.req and .conf, the meter values of the transaction, StopTransaction.req; `Value` reads a sampled value as a decimal |
 | [`events`](events) | The event type and the events port |
-| [`store`](store) | The repositories of the aggregates, a port |
+| [`store`](store) | The repositories of the aggregates, and the transactionId sequence, a port |
 | [`decider`](decider) | The Decider port: business answers from the CSMS |
 | [`outbound`](outbound) | The Calls of the nine Core operations that the Central System initiates, and the decoding of their answers |
 | [`memstore`](memstore) | An in-memory store, safe for concurrent use |

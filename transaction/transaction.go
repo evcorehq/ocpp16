@@ -3,8 +3,10 @@ package transaction
 import (
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/evcorehq/ocpp16/chargepoint"
+	"github.com/evcorehq/ocpp16messages/metervalues"
 	"github.com/evcorehq/ocpp16messages/starttransaction"
 	"github.com/evcorehq/ocpp16messages/stoptransaction"
 	types "github.com/evcorehq/ocpp16types"
@@ -14,8 +16,8 @@ var (
 	// ErrStopped is returned when a transaction that has stopped gets a
 	// second StopTransaction.req.
 	ErrStopped = errors.New("transaction: already stopped")
-	// ErrTransactionIdMismatch is returned when a StopTransaction.req
-	// names another transactionId.
+	// ErrTransactionIdMismatch is returned when a StopTransaction.req or a
+	// MeterValues.req names another transactionId, or none.
 	ErrTransactionIdMismatch = errors.New(
 		"transaction: transactionId does not match",
 	)
@@ -24,61 +26,44 @@ var (
 // Transaction is the transaction aggregate.
 //
 // The zero value is not a valid Transaction. Use [Start].
+//
+// A Transaction is a value. Its methods never change the receiver: each
+// one returns the new state.
 type Transaction struct {
-	chargePoint   chargepoint.Identity
-	transactionId types.Integer
-	start         starttransaction.Req
-	stop          *stoptransaction.Req
-}
-
-// Started is the event of a StartTransaction.req that the Central System
-// accepted with a transactionId (OCPP 1.6, section 4.8).
-type Started struct {
-	// ChargePoint is the identity of the Charge Point.
-	ChargePoint chargepoint.Identity
-	// TransactionId is the transactionId of StartTransaction.conf.
-	TransactionId types.Integer
-	// Request is the StartTransaction.req of the Charge Point.
-	Request starttransaction.Req
-}
-
-// EventName returns "TransactionStarted".
-func (Started) EventName() string {
-	return "TransactionStarted"
-}
-
-// Stopped is the event of a StopTransaction.req (OCPP 1.6, section 4.10).
-type Stopped struct {
-	// ChargePoint is the identity of the Charge Point.
-	ChargePoint chargepoint.Identity
-	// Request is the StopTransaction.req of the Charge Point.
-	Request stoptransaction.Req
-}
-
-// EventName returns "TransactionStopped".
-func (Stopped) EventName() string {
-	return "TransactionStopped"
+	chargePoint chargepoint.Identity
+	start       starttransaction.Req
+	response    starttransaction.Conf
+	meterValues []types.MeterValue
+	stop        *stoptransaction.Req
 }
 
 // Start returns a new transaction from a StartTransaction.req of a Charge
-// Point and the transactionId that the Central System gives it in
-// StartTransaction.conf (OCPP 1.6, section 4.8), and its event.
+// Point and the StartTransaction.conf that the Central System answers with
+// (OCPP 1.6, section 4.8), and its event.
+//
+// The Central System gives the transactionId in the response. Get a new one
+// from the store (store.Transactions.NextTransactionId) before you build the
+// response. The response also holds the idTagInfo that the CSMS gave, which
+// the transaction keeps as reported protocol state, never as an
+// authorization list.
 func Start(
 	chargePoint chargepoint.Identity,
-	transactionId types.Integer,
 	request starttransaction.Req,
+	response starttransaction.Conf,
 ) (Transaction, Started) {
 	started := Transaction{
-		chargePoint:   chargePoint,
-		transactionId: transactionId,
-		start:         request,
-		stop:          nil,
+		chargePoint: chargePoint,
+		start:       request,
+		response:    response,
+		meterValues: nil,
+		stop:        nil,
 	}
 
 	return started, Started{
 		ChargePoint:   chargePoint,
-		TransactionId: transactionId,
+		TransactionId: response.TransactionId(),
 		Request:       request,
+		Response:      response,
 	}
 }
 
@@ -87,14 +72,28 @@ func (t Transaction) ChargePoint() chargepoint.Identity {
 	return t.chargePoint
 }
 
-// TransactionId returns the transactionId that the Central System gave.
+// TransactionId returns the transactionId that the Central System gave in
+// StartTransaction.conf.
 func (t Transaction) TransactionId() types.Integer {
-	return t.transactionId
+	return t.response.TransactionId()
 }
 
 // StartRequest returns the StartTransaction.req of the transaction.
 func (t Transaction) StartRequest() starttransaction.Req {
 	return t.start
+}
+
+// StartResponse returns the StartTransaction.conf of the transaction.
+func (t Transaction) StartResponse() starttransaction.Conf {
+	return t.response
+}
+
+// MeterValues returns a copy of the MeterValue items of every
+// MeterValues.req of the transaction, in the order the Central System
+// received them. The transactionData of StopTransaction.req is in
+// [Transaction.StopRequest].
+func (t Transaction) MeterValues() []types.MeterValue {
+	return slices.Clone(t.meterValues)
 }
 
 // StopRequest returns the StopTransaction.req of the transaction, and false
@@ -107,6 +106,36 @@ func (t Transaction) StopRequest() (stoptransaction.Req, bool) {
 	return *t.stop, true
 }
 
+// RecordMeterValues records a MeterValues.req of the transaction (OCPP
+// 1.6, section 4.7) and returns the new state and its event.
+//
+// It keeps every MeterValue as reported, also after the transaction
+// stopped: a Charge Point can deliver queued meter values late (section
+// 3.7.1). The Central System never rejects them (section 4.7).
+//
+// It returns [ErrTransactionIdMismatch], and the transaction unchanged,
+// when the request names another transactionId or none.
+func (t Transaction) RecordMeterValues(
+	request metervalues.Req,
+) (Transaction, MeterValuesRecorded, error) {
+	named := request.TransactionId()
+	if named == nil || named.Value() != t.TransactionId().Value() {
+		return t, MeterValuesRecorded{}, fmt.Errorf(
+			"%w: want %d",
+			ErrTransactionIdMismatch,
+			t.TransactionId().Value(),
+		)
+	}
+
+	t.meterValues = slices.Concat(t.meterValues, request.MeterValue())
+
+	return t, MeterValuesRecorded{
+		ChargePoint:   t.chargePoint,
+		TransactionId: t.TransactionId(),
+		Request:       request,
+	}, nil
+}
+
 // Stop records a StopTransaction.req (OCPP 1.6, section 4.10) and returns
 // the new state and its event.
 //
@@ -116,12 +145,12 @@ func (t Transaction) StopRequest() (stoptransaction.Req, bool) {
 func (t Transaction) Stop(
 	request stoptransaction.Req,
 ) (Transaction, Stopped, error) {
-	if request.TransactionId().Value() != t.transactionId.Value() {
+	if request.TransactionId().Value() != t.TransactionId().Value() {
 		return t, Stopped{}, fmt.Errorf(
 			"%w: got %d, want %d",
 			ErrTransactionIdMismatch,
 			request.TransactionId().Value(),
-			t.transactionId.Value(),
+			t.TransactionId().Value(),
 		)
 	}
 
