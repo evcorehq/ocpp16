@@ -10,6 +10,10 @@ with the section names of Conventional Changelog. The project follows
 
 ### ⚠ BREAKING CHANGES
 
+- The `decider.Decider` port has three new methods: `StartTransaction` and
+  `StopTransaction` give the idTagInfo of a transaction message, and
+  `DataTransfer` answers a DataTransfer.req of the Charge Point. A Decider
+  must add them.
 - `transaction.Start` takes the StartTransaction.conf instead of the
   transactionId: `Start(chargePoint, request, response)`. The
   transactionId comes from the response.
@@ -64,6 +68,19 @@ with the section names of Conventional Changelog. The project follows
   request (OCPP-J 1.6, section 4.2.1). `DecodeConf` reads the Payload of the
   CALLRESULT as the confirmation of that Action, with the strict checks of
   ocpp16j. `ErrUnsupportedAction` reports any other Action.
+
+- Package `dispatch`: `Dispatcher.HandleCall` answers the eight Core
+  operations that a Charge Point initiates (OCPP 1.6 chapter 4, section
+  3.3) with a CallResult or a CallError. It reads each Payload with the
+  strict checks of ocpp16j and answers a fault with the ErrorCode of Table
+  7 that ocpp16j names; an unknown Action gets NotImplemented and a known
+  one it does not handle gets NotSupported. Business answers come from the
+  Decider within `DeciderTimeout`; without one it sends the fallback of
+  ADR 0017: BootNotification Pending with `BootRetryInterval`, CALLERROR
+  InternalError for the others. Without a Decider, DataTransfer gets
+  UnknownVendorId (section 4.3). It stores the reported state through the
+  store port.
+
 - `chargepoint` keeps the state that a Charge Point reports, and never lets
   an older message overwrite it. `ReportStatus` keeps the last
   StatusNotification.req of each connector, with its status and error

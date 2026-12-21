@@ -12,7 +12,9 @@
 // section 7.38). Transaction messages get CALLERROR InternalError, and the
 // Charge Point retries (OCPP 1.6, section 3.7.1).
 //
-// Proposal: one method per operation that needs a business answer, with
-// the Request and Response types of ocpp16messages. This skeleton lists the
-// first two. M1 adds the others.
+// The Decider has one method per Core operation that needs a business
+// answer: BootNotification, Authorize, StartTransaction, StopTransaction and
+// DataTransfer. Each one takes the request of ocpp16messages. The engine
+// fills the values that are not business answers itself: currentTime and
+// transactionId.
 package decider
