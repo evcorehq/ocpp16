@@ -5,10 +5,23 @@
 // the protocol state that a Charge Point reports to the Central System, and
 // nothing that belongs to a CSMS, such as its owner or its location.
 //
-// Proposal: the aggregate holds the Charge Point identity, its registration
-// status (section 7.38) and the facts of its last BootNotification
-// (section 4.2). Other protocol state, such as the status of each connector,
-// comes in later milestones.
+// The aggregate holds:
+//
+//   - the Charge Point identity, its registration status (section 7.38) and
+//     its last BootNotification.req (section 4.2), from [ChargePoint.Boot];
+//   - the last StatusNotification.req of each connector, with its status
+//     and error fields as reported (section 4.9), from
+//     [ChargePoint.ReportStatus];
+//   - the newest MeterValue of each connector outside a transaction
+//     (section 4.7), from [ChargePoint.RecordMeterValues].
+//
+// State is never overwritten by an older message: each method compares the
+// time of the message with the time of the state it keeps. DataTransfer
+// (section 4.3) changes no state: [DataTransferred] carries the request and
+// the response untouched to the Events API.
+//
+// Each change returns its domain events, which the store saves with the
+// aggregate (package store). The event names start with "ChargePoint".
 //
 // The package imports only the standard library and the OCPP 1.6 primitive
 // libraries.

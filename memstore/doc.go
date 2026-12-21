@@ -5,6 +5,9 @@
 // engine plan). A [Store] is safe for use by many goroutines at once. Its
 // data ends with the process.
 //
+// The store compares Charge Point identities without regard to case:
+// "CP001" and "cp001" are the same Charge Point.
+//
 // Saved events are kept in order in an outbox, which [Store.Events]
 // returns.
 package memstore

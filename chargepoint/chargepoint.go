@@ -3,8 +3,13 @@ package chargepoint
 import (
 	"errors"
 	"fmt"
+	"maps"
+	"time"
 
+	"github.com/evcorehq/ocpp16/events"
 	"github.com/evcorehq/ocpp16messages/bootnotification"
+	"github.com/evcorehq/ocpp16messages/metervalues"
+	"github.com/evcorehq/ocpp16messages/statusnotification"
 	types "github.com/evcorehq/ocpp16types"
 )
 
@@ -18,16 +23,24 @@ var ErrInvalidRegistrationStatus = errors.New(
 // path of its connection (OCPP-J 1.6, section 3.1.1).
 //
 // The transport reads and checks it. This package only uses it as the key
-// of the aggregate.
+// of the aggregate. A store compares identities without regard to case,
+// like the station registry of the core (evcorehq/ocpp, migration
+// 0001_station): "CP001" and "cp001" are the same Charge Point.
 type Identity string
 
 // ChargePoint is the Charge Point aggregate.
 //
 // The zero value is not a valid ChargePoint. Use [New].
+//
+// A ChargePoint is a value. Its methods never change the receiver: each one
+// returns the new state, so a caller that drops the result keeps the old
+// state. A ChargePoint is not comparable with ==; compare its accessors.
 type ChargePoint struct {
 	identity           Identity
 	registrationStatus types.RegistrationStatus
 	boot               *bootnotification.Req
+	statuses           map[int32]StatusReport
+	meterValues        map[int32]types.MeterValue
 }
 
 // New returns a Charge Point that has not sent a BootNotification yet.
@@ -36,6 +49,8 @@ func New(identity Identity) ChargePoint {
 		identity:           identity,
 		registrationStatus: "",
 		boot:               nil,
+		statuses:           nil,
+		meterValues:        nil,
 	}
 }
 
@@ -58,22 +73,6 @@ func (c ChargePoint) LastBoot() (bootnotification.Req, bool) {
 	}
 
 	return *c.boot, true
-}
-
-// Booted is the event of a BootNotification that the Central System
-// answered (OCPP 1.6, section 4.2).
-type Booted struct {
-	// Identity is the identity of the Charge Point.
-	Identity Identity
-	// Request is the BootNotification.req of the Charge Point.
-	Request bootnotification.Req
-	// Status is the status of the BootNotification.conf.
-	Status types.RegistrationStatus
-}
-
-// EventName returns "ChargePointBooted".
-func (Booted) EventName() string {
-	return "ChargePointBooted"
 }
 
 // Boot records a BootNotification.req and the registration status that the
@@ -103,4 +102,120 @@ func (c ChargePoint) Boot(
 		Request:  request,
 		Status:   status,
 	}, nil
+}
+
+// ReportStatus records a StatusNotification.req (OCPP 1.6, section 4.9)
+// that the Central System received at receivedAt, and returns the new
+// state and its events.
+//
+// The Charge Point keeps the last report of each connectorId, as reported:
+// connectorId 0 is the Charge Point main controller (section 6.47). A
+// report older than the one it keeps for that connectorId does not
+// overwrite it: ReportStatus then returns the Charge Point unchanged and no
+// event. [StatusReport.ReportedAt] gives the time of each report. A report
+// of the same time replaces the one it keeps, because it arrived later.
+func (c ChargePoint) ReportStatus(
+	request statusnotification.Req,
+	receivedAt time.Time,
+) (ChargePoint, []events.Event) {
+	report := StatusReport{Request: request, ReceivedAt: receivedAt}
+	connectorId := request.ConnectorId().Value()
+
+	kept, ok := c.statuses[connectorId]
+	if ok && report.ReportedAt().Before(kept.ReportedAt()) {
+		return c, nil
+	}
+
+	c.statuses = withEntry(c.statuses, connectorId, report)
+
+	return c, []events.Event{StatusReported{
+		Identity:   c.identity,
+		Request:    request,
+		ReceivedAt: receivedAt,
+	}}
+}
+
+// Status returns the last status report of the connector, and false when
+// the Charge Point has reported none for it. connectorId 0 is the Charge
+// Point main controller.
+func (c ChargePoint) Status(connectorId types.Integer) (StatusReport, bool) {
+	report, ok := c.statuses[connectorId.Value()]
+
+	return report, ok
+}
+
+// RecordMeterValues records a MeterValues.req (OCPP 1.6, section 4.7) that
+// belongs to no transaction the Central System knows: it has no
+// transactionId, or a transactionId the Central System never gave, such as
+// -1 (errata v4.0, item 3.18).
+//
+// The Charge Point keeps the newest MeterValue of each connectorId, as
+// reported; connectorId 0 is the main meter (section 6.31). A MeterValue
+// older than the one it keeps does not overwrite it. RecordMeterValues
+// always returns one event with the whole request, because every sample is
+// data the Charge Point reported.
+func (c ChargePoint) RecordMeterValues(
+	request metervalues.Req,
+) (ChargePoint, []events.Event) {
+	connectorId := request.ConnectorId().Value()
+	recorded := []events.Event{MeterValuesRecorded{
+		Identity: c.identity,
+		Request:  request,
+	}}
+
+	newest, found := newestMeterValue(request.MeterValue())
+	if !found {
+		return c, recorded
+	}
+
+	kept, found := c.meterValues[connectorId]
+	if found && newest.Timestamp().Value().Before(kept.Timestamp().Value()) {
+		return c, recorded
+	}
+
+	c.meterValues = withEntry(c.meterValues, connectorId, newest)
+
+	return c, recorded
+}
+
+// LastMeterValue returns the newest MeterValue that the Charge Point
+// reported for the connector outside a transaction, and false when it has
+// reported none. connectorId 0 is the main meter.
+func (c ChargePoint) LastMeterValue(
+	connectorId types.Integer,
+) (types.MeterValue, bool) {
+	value, ok := c.meterValues[connectorId.Value()]
+
+	return value, ok
+}
+
+func newestMeterValue(values []types.MeterValue) (types.MeterValue, bool) {
+	var (
+		newest types.MeterValue
+		found  bool
+	)
+
+	for _, value := range values {
+		if !found || !value.Timestamp().Value().Before(
+			newest.Timestamp().Value(),
+		) {
+			newest = value
+			found = true
+		}
+	}
+
+	return newest, found
+}
+
+// withEntry returns a copy of entries with key set to value, so a
+// ChargePoint never shares a changed map with an older copy of itself.
+func withEntry[V any](entries map[int32]V, key int32, value V) map[int32]V {
+	changed := maps.Clone(entries)
+	if changed == nil {
+		changed = make(map[int32]V)
+	}
+
+	changed[key] = value
+
+	return changed
 }

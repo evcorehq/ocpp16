@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/evcorehq/ocpp16/chargepoint"
@@ -19,15 +20,24 @@ var (
 	_ store.Transactions = (*Store)(nil)
 )
 
+// identityKey is the key of a Charge Point: its identity in lower case, so
+// the store compares identities without regard to case, like the station
+// registry of the core (evcorehq/ocpp, migration 0001_station).
+type identityKey string
+
+func keyOf(identity chargepoint.Identity) identityKey {
+	return identityKey(strings.ToLower(string(identity)))
+}
+
 type transactionKey struct {
-	chargePoint   chargepoint.Identity
+	chargePoint   identityKey
 	transactionId int32
 }
 
 // Store is an in-memory store. Use [New].
 type Store struct {
 	mu           sync.Mutex
-	chargePoints map[chargepoint.Identity]chargepoint.ChargePoint
+	chargePoints map[identityKey]chargepoint.ChargePoint
 	transactions map[transactionKey]transaction.Transaction
 	outbox       []events.Event
 }
@@ -35,10 +45,8 @@ type Store struct {
 // New returns an empty store.
 func New() *Store {
 	return &Store{
-		mu: sync.Mutex{},
-		chargePoints: make(
-			map[chargepoint.Identity]chargepoint.ChargePoint,
-		),
+		mu:           sync.Mutex{},
+		chargePoints: make(map[identityKey]chargepoint.ChargePoint),
 		transactions: make(map[transactionKey]transaction.Transaction),
 		outbox:       nil,
 	}
@@ -53,7 +61,7 @@ func (s *Store) ChargePoint(
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	chargePoint, ok := s.chargePoints[identity]
+	chargePoint, ok := s.chargePoints[keyOf(identity)]
 	if !ok {
 		return chargepoint.ChargePoint{}, fmt.Errorf(
 			"charge point %q: %w",
@@ -74,7 +82,7 @@ func (s *Store) SaveChargePoint(
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	s.chargePoints[chargePoint.Identity()] = chargePoint
+	s.chargePoints[keyOf(chargePoint.Identity())] = chargePoint
 	s.outbox = append(s.outbox, saved...)
 
 	return nil
@@ -91,7 +99,7 @@ func (s *Store) Transaction(
 	defer s.mu.Unlock()
 
 	found, ok := s.transactions[transactionKey{
-		chargePoint:   chargePoint,
+		chargePoint:   keyOf(chargePoint),
 		transactionId: transactionId.Value(),
 	}]
 	if !ok {
@@ -116,7 +124,7 @@ func (s *Store) SaveTransaction(
 	defer s.mu.Unlock()
 
 	s.transactions[transactionKey{
-		chargePoint:   saved.ChargePoint(),
+		chargePoint:   keyOf(saved.ChargePoint()),
 		transactionId: saved.TransactionId().Value(),
 	}] = saved
 	s.outbox = append(s.outbox, savedEvents...)

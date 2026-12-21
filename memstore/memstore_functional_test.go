@@ -23,6 +23,7 @@ const (
 	connectorId   int                  = 1
 	meterStart    int                  = 0
 	transactionId int                  = 7
+	otherId       int                  = 8
 )
 
 type namedEvent string
@@ -220,5 +221,40 @@ func TestStore_Concurrent(t *testing.T) {
 
 	if got := len(memory.Events()); got != writers {
 		t.Errorf("len(Events()) = %d, want %d", got, writers)
+	}
+}
+
+// Identities are compared without regard to case (evcorehq/ocpp, migration
+// 0001_station).
+func TestStore_IdentityIgnoresCase(t *testing.T) {
+	t.Parallel()
+
+	memory := memstore.New()
+
+	err := memory.SaveChargePoint(t.Context(), chargepoint.New("CP001"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	loaded, err := memory.ChargePoint(t.Context(), "cp001")
+	if err != nil {
+		t.Fatalf("ChargePoint(cp001) error = %v", err)
+	}
+
+	if loaded.Identity() != "CP001" {
+		t.Errorf(
+			"Identity() = %q, want the identity as saved",
+			loaded.Identity(),
+		)
+	}
+
+	err = memory.SaveTransaction(t.Context(), started(t, otherId))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = memory.Transaction(t.Context(), "cp001", integer(t, otherId))
+	if err != nil {
+		t.Errorf("Transaction(cp001) error = %v", err)
 	}
 }
