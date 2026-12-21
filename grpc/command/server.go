@@ -30,14 +30,27 @@ import (
 // an offline station fails, and nothing is kept for later.
 var ErrNotConnected = errors.New("command: Charge Point not connected")
 
+// ErrNoAnswer is the error a [Caller] returns when the Charge Point sent no
+// answer within the session's own timeout (OCPP-J 1.6, section 4.1.1). The
+// server answers DeadlineExceeded: the Charge Point may have run the
+// command.
+var ErrNoAnswer = errors.New("command: no answer from the Charge Point")
+
 // Caller sends a Call to a connected Charge Point and waits for its answer.
 // The core implements it on the Charge Point's session: one CALL in flight
 // at a time, and the session's own timeout (OCPP-J 1.6, section 4.1.1).
 type Caller interface {
 	// Call sends call to the Charge Point and returns its answer: an
 	// ocpp16j.CallResult or an ocpp16j.CallError with the UniqueId of call.
-	// It returns ErrNotConnected when the Charge Point is not connected, and
-	// ctx.Err() when ctx ends first.
+	//
+	// The error must be, or wrap, one of these:
+	//   - ErrNotConnected: the Charge Point has no open connection, and
+	//     nothing was sent.
+	//   - ErrNoAnswer: the Charge Point sent no answer within the
+	//     session's timeout.
+	//   - ctx.Err(): ctx ended first.
+	//
+	// The server answers Internal to any other error.
 	Call(
 		ctx context.Context,
 		chargePoint chargepoint.Identity,
@@ -500,6 +513,8 @@ func callFailed(err error) error {
 	switch {
 	case errors.Is(err, ErrNotConnected):
 		return status.Error(codes.Unavailable, err.Error())
+	case errors.Is(err, ErrNoAnswer):
+		return status.Error(codes.DeadlineExceeded, err.Error())
 	case errors.Is(err, context.DeadlineExceeded),
 		errors.Is(err, context.Canceled):
 		return status.FromContextError(err).Err()

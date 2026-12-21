@@ -18,8 +18,10 @@
 //     station. Nothing was sent.
 //   - Unavailable: the Caller returned [ErrNotConnected]. Nothing was sent,
 //     and nothing is kept for later.
-//   - DeadlineExceeded or Canceled: ctx ended before the Charge Point
-//     answered.
+//   - DeadlineExceeded: the Caller returned [ErrNoAnswer], or ctx ended
+//     before the Charge Point answered. The Charge Point may have run the
+//     command.
+//   - Canceled: ctx was canceled before the Charge Point answered.
 //   - Aborted: the Charge Point answered with a CALLERROR (OCPP-J 1.6,
 //     section 4.2.3). The status carries a CallError detail of ocppapi.
 //   - Internal: the Charge Point's CALLRESULT breaks the spec, or the Caller

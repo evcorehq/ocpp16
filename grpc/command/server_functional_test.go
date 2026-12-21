@@ -387,6 +387,23 @@ func TestServer_notConnected(t *testing.T) {
 	}
 }
 
+// A Charge Point that sends no answer within the session's timeout gives
+// DeadlineExceeded (OCPP-J 1.6, section 4.1.1).
+func TestServer_noAnswer(t *testing.T) {
+	t.Parallel()
+
+	fake := newStation(accepted)
+	fake.failure = fmt.Errorf("session: %w", command.ErrNoAnswer)
+
+	_, err := command.NewServer(fake).Reset(t.Context(), &pb.ResetRequest{
+		StationId: station,
+		Type:      pb.ResetType_RESET_TYPE_SOFT,
+	})
+	if status.Code(err) != codes.DeadlineExceeded {
+		t.Errorf("err = %v, want DeadlineExceeded", err)
+	}
+}
+
 // A CALLERROR of the Charge Point (OCPP-J 1.6, section 4.2.3) becomes
 // Aborted with a CallError detail.
 func TestServer_callError(t *testing.T) {
