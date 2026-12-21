@@ -45,6 +45,9 @@
 //     answers.
 //   - outbound: the Calls of the Core operations that the Central System
 //     initiates (chapter 5), and the decoding of their answers.
+//   - dispatch: the answers to the Core operations that a Charge Point
+//     initiates (chapter 4), with the CallError of OCPP-J 1.6 and the
+//     Decider fallback.
 //   - memstore: an in-memory store, for tests and embedders.
 //   - grpc/decider: the Decider client. It implements the decider port by
 //     calling the DeciderService of the CSMS over gRPC.

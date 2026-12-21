@@ -10,6 +10,16 @@ with the section names of Conventional Changelog. The project follows
 
 ### ⚠ BREAKING CHANGES
 
+- The `decider.Decider` port has three new methods: `StartTransaction` and
+  `StopTransaction` give the idTagInfo of a transaction message, and
+  `DataTransfer` answers a DataTransfer.req of the Charge Point. A Decider
+  must add them.
+
+- `transaction.Start` takes the StartTransaction.conf instead of the
+  transactionId: `Start(chargePoint, request, response)`. The
+  transactionId comes from the response.
+- `store.Transactions` has a new method, `NextTransactionId`. An adapter
+  of the port must add it.
 - `chargepoint.ChargePoint` is no longer comparable with `==`: it now
   holds the status and the meter values of each connector in maps.
   Compare the accessors instead.
@@ -47,6 +57,19 @@ with the section names of Conventional Changelog. The project follows
   request (OCPP-J 1.6, section 4.2.1). `DecodeConf` reads the Payload of the
   CALLRESULT as the confirmation of that Action, with the strict checks of
   ocpp16j. `ErrUnsupportedAction` reports any other Action.
+
+- Package `dispatch`: `Dispatcher.HandleCall` answers the eight Core
+  operations that a Charge Point initiates (OCPP 1.6 chapter 4, section
+  3.3) with a CallResult or a CallError. It reads each Payload with the
+  strict checks of ocpp16j and answers a fault with the ErrorCode of Table
+  7 that ocpp16j names; an unknown Action gets NotImplemented and a known
+  one it does not handle gets NotSupported. Business answers come from the
+  Decider within `DeciderTimeout`; without one it sends the fallback of
+  ADR 0017: BootNotification Pending with `BootRetryInterval`, CALLERROR
+  InternalError for the others. Without a Decider, DataTransfer gets
+  UnknownVendorId (section 4.3). It stores the reported state through the
+  store port.
+
 - `chargepoint` keeps the state that a Charge Point reports, and never lets
   an older message overwrite it. `ReportStatus` keeps the last
   StatusNotification.req of each connector, with its status and error
@@ -58,6 +81,14 @@ with the section names of Conventional Changelog. The project follows
   events `StatusReported`, `MeterValuesRecorded` and `DataTransferred`.
 - `memstore` compares Charge Point identities without regard to case, like
   the station registry of the core.
+- `transaction` keeps the StartTransaction.conf (transactionId and
+  idTagInfo) with `StartResponse`, and every MeterValue of the transaction
+  with `RecordMeterValues` and `MeterValues` (section 4.7), also after the
+  transaction stopped. New event `MeterValuesRecorded`; `Started` gets the
+  `Response`. `Value` reads a sampled value as a `Decimal` (section 7.43).
+- `store.Transactions.NextTransactionId` gives each new transaction a
+  transactionId (section 4.8): one sequence of positive ids for the whole
+  Central System. `memstore` implements it.
 - The package layout of the OCPP 1.6 engine. Domain: `chargepoint` (the
   Charge Point aggregate, with `Boot` for BootNotification, section 4.2),
   `transaction` (the transaction aggregate, with `Start` and `Stop`,

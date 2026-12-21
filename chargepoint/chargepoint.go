@@ -114,6 +114,12 @@ func (c ChargePoint) Boot(
 // overwrite it: ReportStatus then returns the Charge Point unchanged and no
 // event. [StatusReport.ReportedAt] gives the time of each report. A report
 // of the same time replaces the one it keeps, because it arrived later.
+//
+// Proposal: when one report has a timestamp and the other has none, the
+// comparison sets the Charge Point's clock against the Central System's
+// clock. If the Charge Point's clock runs ahead, a newer report without a
+// timestamp can look older and is dropped. Section 6.47 gives no better
+// rule.
 func (c ChargePoint) ReportStatus(
 	request statusnotification.Req,
 	receivedAt time.Time,
