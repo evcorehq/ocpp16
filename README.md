@@ -79,7 +79,8 @@ go get github.com/evcorehq/ocpp16
 | [`outbound`](outbound) | The Calls of the nine Core operations that the Central System initiates, and the decoding of their answers |
 | [`memstore`](memstore) | An in-memory store, safe for concurrent use |
 | [`grpc/decider`](grpc/decider) | The Decider client: implements the `decider` port over the DeciderService of the CSMS (gRPC) |
-| [`grpc/command`](grpc/command), [`grpc/events`](grpc/events), [`grpc/data`](grpc/data) | The gRPC servers of the OCPP 1.6 APIs, empty until M1 fills them |
+| [`grpc/command`](grpc/command) | The Command server: serves the CommandService (gRPC), sends each of the nine Core commands to the Charge Point through a `Caller` and returns its answer as typed data |
+| [`grpc/events`](grpc/events), [`grpc/data`](grpc/data) | The gRPC servers of the Events and Data APIs, empty until M1 fills them |
 
 The domain packages (`chargepoint`, `transaction`, `events`) import only the
 standard library and the OCPP 1.6 primitive libraries. A depguard rule in

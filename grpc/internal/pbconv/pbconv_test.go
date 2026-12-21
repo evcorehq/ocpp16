@@ -43,7 +43,7 @@ func TestEnum_roundTrip(t *testing.T) {
 	t.Parallel()
 
 	for i, want := range registrationStatuses() {
-		number := protoValue[pb.RegistrationStatus](
+		number := ProtoValue[pb.RegistrationStatus](
 			want, registrationStatuses(),
 		)
 		if int(number) != i+enumOffset {
@@ -205,6 +205,11 @@ func TestIdTagInfo_invalid(t *testing.T) {
 			t.Errorf("%s: no error", name)
 		}
 	}
+}
+
+// time0 is the test time.
+func time0() time.Time {
+	return time.Unix(seconds, noNanos).UTC()
 }
 
 // broken returns a timestamp with negative nanoseconds, which proto

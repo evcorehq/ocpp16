@@ -1,9 +1,29 @@
-// Package command will hold the Command API of OCPP 1.6: the operations that
-// the Central System initiates (OCPP 1.6, chapter 5), sent on request of the
-// CSMS.
+// Package command is the Command API server of OCPP 1.6. [Server]
+// implements the CommandService of
+// [github.com/evcorehq/ocppapi/ocpp16/command]: one RPC per Core operation
+// that the Central System initiates (OCPP 1.6, chapter 5).
 //
-// The protos and their generated Go code live in
-// github.com/evcorehq/ocppapi. This package is empty until the OCPP 1.6
-// APIs exist there (M1). An embedder that does not use gRPC does not import
-// it.
+// For each RPC the server builds the .req with its ocpp16messages
+// constructor, turns it into an OCPP-J Call with package outbound, and hands
+// the Call to a [Caller]: the port that the core implements to send a Call
+// on the Charge Point's session and wait for its answer. The server reads
+// the CALLRESULT as the .conf of that operation and returns it as typed
+// data.
+//
+// # Errors
+//
+// The server answers with these gRPC status codes:
+//
+//   - InvalidArgument: the request breaks a rule of the spec, or names no
+//     station. Nothing was sent.
+//   - Unavailable: the Caller returned [ErrNotConnected]. Nothing was sent,
+//     and nothing is kept for later.
+//   - DeadlineExceeded or Canceled: ctx ended before the Charge Point
+//     answered.
+//   - Aborted: the Charge Point answered with a CALLERROR (OCPP-J 1.6,
+//     section 4.2.3). The status carries a CallError detail of ocppapi.
+//   - Internal: the Charge Point's CALLRESULT breaks the spec, or the Caller
+//     failed in another way.
+//
+// An embedder that does not use gRPC does not import this package.
 package command

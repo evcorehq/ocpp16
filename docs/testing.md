@@ -228,8 +228,12 @@ CI runs the same commands. Run `make check` before pushing.
     test event type as the double of a domain event.
   - `grpc/decider/client_functional_test.go`: the Decider client against a
     fake DeciderService served on an in-memory gRPC connection (bufconn).
+  - `grpc/command/server_functional_test.go`: the Command server, called
+    over bufconn, against a fake Charge Point that records each Call and
+    answers with a CallResult, a CallError, an invalid answer, a timeout or
+    ErrNotConnected.
 - Packages without statements to cover (`decider`, `events`, `store`,
-  `grpc/command`, `grpc/events`, `grpc/data`) have no tests: they hold
+  `grpc/events`, `grpc/data`) have no tests: they hold
   interfaces or only a package comment.
 - Obligations registry: empty. This module has no database code.
 - Fuzz targets: none yet. No package here parses station or API input; the

@@ -60,7 +60,7 @@ func IdTagInfo(field string, value *pb.IdTagInfo) (types.IdTagInfo, error) {
 		return types.IdTagInfo{}, fmt.Errorf(fieldError, field, ErrUnspecified)
 	}
 
-	status, err := specValue(
+	status, err := SpecValue(
 		field+".status", value.GetStatus(), authorizationStatuses(),
 	)
 	if err != nil {
@@ -130,7 +130,7 @@ func RegistrationStatus(
 	field string,
 	value pb.RegistrationStatus,
 ) (types.RegistrationStatus, error) {
-	return specValue(field, value, registrationStatuses())
+	return SpecValue(field, value, registrationStatuses())
 }
 
 // DataTransferStatus returns the DataTransferStatus of a proto value
@@ -139,12 +139,20 @@ func DataTransferStatus(
 	field string,
 	value pb.DataTransferStatus,
 ) (types.DataTransferStatus, error) {
-	return specValue(field, value, dataTransferStatuses())
+	return SpecValue(field, value, dataTransferStatuses())
+}
+
+// DataTransferStatusProto returns the proto value of a DataTransferStatus
+// (section 7.23).
+func DataTransferStatusProto(
+	value types.DataTransferStatus,
+) pb.DataTransferStatus {
+	return ProtoValue[pb.DataTransferStatus](value, dataTransferStatuses())
 }
 
 // Reason returns the proto value of an optional Reason (section 7.36).
 func Reason(value *types.Reason) pb.Reason {
-	return optionalProtoValue[pb.Reason](value, reasons())
+	return OptionalProtoValue[pb.Reason](value, reasons())
 }
 
 // MeterValues returns the proto form of meter values (section 7.33).
@@ -168,20 +176,20 @@ func sampledValues(values []types.SampledValue) []*pb.SampledValue {
 	for i, value := range values {
 		out[i] = &pb.SampledValue{
 			Value: value.Value(),
-			Context: optionalProtoValue[pb.ReadingContext](
+			Context: OptionalProtoValue[pb.ReadingContext](
 				value.Context(), readingContexts(),
 			),
-			Format: optionalProtoValue[pb.ValueFormat](
+			Format: OptionalProtoValue[pb.ValueFormat](
 				value.Format(), valueFormats(),
 			),
-			Measurand: optionalProtoValue[pb.Measurand](
+			Measurand: OptionalProtoValue[pb.Measurand](
 				value.Measurand(), measurands(),
 			),
-			Phase: optionalProtoValue[pb.Phase](value.Phase(), phases()),
-			Location: optionalProtoValue[pb.Location](
+			Phase: OptionalProtoValue[pb.Phase](value.Phase(), phases()),
+			Location: OptionalProtoValue[pb.Location](
 				value.Location(), locations(),
 			),
-			Unit: optionalProtoValue[pb.UnitOfMeasure](
+			Unit: OptionalProtoValue[pb.UnitOfMeasure](
 				value.Unit(), unitsOfMeasure(),
 			),
 		}
