@@ -39,6 +39,35 @@ func bootRequest(t *testing.T) bootnotification.Req {
 	})
 }
 
+// bootResponse builds a BootNotification.conf (section 6.4) with status
+// Accepted and a heartbeat interval of 300 seconds.
+func bootResponse(t *testing.T) bootnotification.Conf {
+	t.Helper()
+
+	const heartbeatSeconds = 300
+
+	currentTime, err := types.NewDateTime("2026-12-21T10:00:00Z")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	interval, err := types.NewInteger(heartbeatSeconds)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	response, err := bootnotification.NewConf(bootnotification.ConfFields{
+		CurrentTime: currentTime,
+		Interval:    interval,
+		Status:      types.RegistrationStatusAccepted,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return response
+}
+
 func TestNew(t *testing.T) {
 	t.Parallel()
 
@@ -65,10 +94,9 @@ func TestBoot(t *testing.T) {
 
 	request := bootRequest(t)
 
-	booted, event, err := chargepoint.New(identity).Boot(
-		request,
-		types.RegistrationStatusAccepted,
-	)
+	response := bootResponse(t)
+
+	booted, event, err := chargepoint.New(identity).Boot(request, response)
 	if err != nil {
 		t.Fatalf("Boot() error = %v", err)
 	}
@@ -90,7 +118,7 @@ func TestBoot(t *testing.T) {
 	}
 
 	if event.Identity != identity ||
-		event.Status != types.RegistrationStatusAccepted {
+		event.Response.Interval() != response.Interval() {
 		t.Errorf("event = %+v", event)
 	}
 
@@ -106,7 +134,7 @@ func TestBoot_InvalidStatus(t *testing.T) {
 
 	unchanged, _, err := chargePoint.Boot(
 		bootRequest(t),
-		types.RegistrationStatus("Maybe"),
+		bootnotification.Conf{},
 	)
 	if !errors.Is(err, chargepoint.ErrInvalidRegistrationStatus) {
 		t.Fatalf("Boot() error = %v, want ErrInvalidRegistrationStatus", err)

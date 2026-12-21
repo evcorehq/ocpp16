@@ -89,7 +89,7 @@ func handleBootNotification(
 		return nil, err
 	}
 
-	chargePoint, booted, err := chargePoint.Boot(request, status)
+	chargePoint, booted, err := chargePoint.Boot(request, conf)
 	if err != nil {
 		return nil, fmt.Errorf("dispatch: BootNotification: %w", err)
 	}
@@ -419,7 +419,7 @@ func handleStopTransaction(
 		return nil, err
 	}
 
-	err = dispatcher.stopTransaction(ctx, identity, request)
+	err = dispatcher.stopTransaction(ctx, identity, request, conf)
 	if err != nil {
 		return nil, err
 	}
@@ -465,12 +465,14 @@ func (d *Dispatcher) stopAnswer(
 	return conf, nil
 }
 
-// stopTransaction records the StopTransaction.req on its transaction, when
-// the Central System knows the transaction and it still runs.
+// stopTransaction records the StopTransaction.req and its conf on the
+// transaction, when the Central System knows the transaction and it still
+// runs.
 func (d *Dispatcher) stopTransaction(
 	ctx context.Context,
 	identity chargepoint.Identity,
 	request stoptransaction.Req,
+	conf stoptransaction.Conf,
 ) error {
 	running, err := d.store.Transaction(ctx, identity, request.TransactionId())
 	if errors.Is(err, store.ErrNotFound) {
@@ -481,7 +483,7 @@ func (d *Dispatcher) stopTransaction(
 		return fmt.Errorf("dispatch: load transaction: %w", err)
 	}
 
-	stopped, event, err := running.Stop(request)
+	stopped, event, err := running.Stop(request, conf)
 	if errors.Is(err, transaction.ErrStopped) {
 		return nil
 	}

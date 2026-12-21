@@ -108,6 +108,21 @@ func startResponse(t *testing.T, value int) starttransaction.Conf {
 	return response
 }
 
+// stopResponse builds a StopTransaction.conf (section 6.50) without
+// idTagInfo.
+func stopResponse(t *testing.T) stoptransaction.Conf {
+	t.Helper()
+
+	response, err := stoptransaction.NewConf(stoptransaction.ConfFields{
+		IdTagInfo: nil,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return response
+}
+
 // start returns a running transaction with transactionId.
 func start(t *testing.T) transaction.Transaction {
 	t.Helper()
@@ -181,7 +196,10 @@ func TestStop(t *testing.T) {
 
 	started := start(t)
 
-	stopped, event, err := started.Stop(stopRequest(t, transactionId))
+	stopped, event, err := started.Stop(
+		stopRequest(t, transactionId),
+		stopResponse(t),
+	)
 	if err != nil {
 		t.Fatalf("Stop() error = %v", err)
 	}
@@ -205,7 +223,7 @@ func TestStop_TransactionIdMismatch(t *testing.T) {
 
 	started := start(t)
 
-	unchanged, _, err := started.Stop(stopRequest(t, otherId))
+	unchanged, _, err := started.Stop(stopRequest(t, otherId), stopResponse(t))
 	if !errors.Is(err, transaction.ErrTransactionIdMismatch) {
 		t.Fatalf("Stop() error = %v, want ErrTransactionIdMismatch", err)
 	}
@@ -220,12 +238,15 @@ func TestStop_AlreadyStopped(t *testing.T) {
 
 	started := start(t)
 
-	stopped, _, err := started.Stop(stopRequest(t, transactionId))
+	stopped, _, err := started.Stop(
+		stopRequest(t, transactionId),
+		stopResponse(t),
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	_, _, err = stopped.Stop(stopRequest(t, transactionId))
+	_, _, err = stopped.Stop(stopRequest(t, transactionId), stopResponse(t))
 	if !errors.Is(err, transaction.ErrStopped) {
 		t.Fatalf("Stop() error = %v, want ErrStopped", err)
 	}

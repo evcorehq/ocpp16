@@ -95,8 +95,8 @@ store:
 
 ```go
 chargePoint, event, err := chargepoint.New("CP001").Boot(
-    request, // a bootnotification.Req
-    ocpp16types.RegistrationStatusAccepted,
+    request,  // a bootnotification.Req
+    response, // the bootnotification.Conf, from the Decider or the fallback
 )
 if err != nil {
     return err

@@ -75,17 +75,21 @@ func (c ChargePoint) LastBoot() (bootnotification.Req, bool) {
 	return *c.boot, true
 }
 
-// Boot records a BootNotification.req and the registration status that the
-// Central System answers with (OCPP 1.6, section 4.2). The status comes
-// from the CSMS through the Decider, or from the spec fallback.
+// Boot records a BootNotification.req and the BootNotification.conf that
+// the Central System answers with (OCPP 1.6, section 4.2). The status of
+// the response comes from the CSMS through the Decider, or from the spec
+// fallback.
 //
-// Boot returns the new state and its event. It returns
+// Boot returns the new state and its event, which carries the whole
+// response (status, currentTime and interval). It returns
 // [ErrInvalidRegistrationStatus] and leaves the Charge Point unchanged when
-// the status is not one of section 7.38.
+// the status of the response is not one of section 7.38, as in the zero
+// value bootnotification.Conf{}.
 func (c ChargePoint) Boot(
 	request bootnotification.Req,
-	status types.RegistrationStatus,
+	response bootnotification.Conf,
 ) (ChargePoint, Booted, error) {
+	status := response.Status()
 	if !status.IsValid() {
 		return c, Booted{}, fmt.Errorf(
 			"%w: %q",
@@ -100,7 +104,7 @@ func (c ChargePoint) Boot(
 	return c, Booted{
 		Identity: c.identity,
 		Request:  request,
-		Status:   status,
+		Response: response,
 	}, nil
 }
 

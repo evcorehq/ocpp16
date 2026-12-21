@@ -14,6 +14,11 @@ with the section names of Conventional Changelog. The project follows
   `StopTransaction` give the idTagInfo of a transaction message, and
   `DataTransfer` answers a DataTransfer.req of the Charge Point. A Decider
   must add them.
+- `chargepoint.ChargePoint.Boot` takes the BootNotification.conf instead
+  of the registration status, and `Booted.Response` replaces
+  `Booted.Status`: the event carries the interval and currentTime too.
+- `transaction.Transaction.Stop` takes the StopTransaction.conf, and
+  `Stopped.Response` carries it, with the optional idTagInfo.
 - `transaction.Start` takes the StartTransaction.conf instead of the
   transactionId: `Start(chargePoint, request, response)`. The
   transactionId comes from the response.

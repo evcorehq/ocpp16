@@ -7,7 +7,6 @@ import (
 	"github.com/evcorehq/ocpp16messages/datatransfer"
 	"github.com/evcorehq/ocpp16messages/metervalues"
 	"github.com/evcorehq/ocpp16messages/statusnotification"
-	types "github.com/evcorehq/ocpp16types"
 )
 
 // Booted is the event of a BootNotification that the Central System
@@ -17,8 +16,9 @@ type Booted struct {
 	Identity Identity
 	// Request is the BootNotification.req of the Charge Point.
 	Request bootnotification.Req
-	// Status is the status of the BootNotification.conf.
-	Status types.RegistrationStatus
+	// Response is the BootNotification.conf of the Central System, with
+	// its status, currentTime and interval.
+	Response bootnotification.Conf
 }
 
 // EventName returns "ChargePointBooted".

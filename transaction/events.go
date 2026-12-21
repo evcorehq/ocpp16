@@ -49,6 +49,9 @@ type Stopped struct {
 	ChargePoint chargepoint.Identity
 	// Request is the StopTransaction.req of the Charge Point.
 	Request stoptransaction.Req
+	// Response is the StopTransaction.conf of the Central System, with the
+	// optional idTagInfo that the CSMS gave.
+	Response stoptransaction.Conf
 }
 
 // EventName returns "TransactionStopped".

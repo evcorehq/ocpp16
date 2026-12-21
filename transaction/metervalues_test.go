@@ -83,7 +83,10 @@ func TestRecordMeterValues(t *testing.T) {
 		t.Errorf("event = %+v", event)
 	}
 
-	stopped, _, err := recorded.Stop(stopRequest(t, transactionId))
+	stopped, _, err := recorded.Stop(
+		stopRequest(t, transactionId),
+		stopResponse(t),
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
