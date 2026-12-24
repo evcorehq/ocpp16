@@ -35,6 +35,9 @@ with the section names of Conventional Changelog. The project follows
 
 ### Features
 
+- `chargepoint.ChargePoint.Connectors` lists each connectorId that the
+  Charge Point has reported a status or a meter value for, so a store
+  adapter outside this module can save the whole aggregate.
 - Package `session`: an answer that was saved but not sent, because the
   process stopped or the `Sender` failed, goes out when the CALL is
   delivered again. `Runner.Call` takes back a CALL that still waits in the

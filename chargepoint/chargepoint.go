@@ -1,9 +1,11 @@
 package chargepoint
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"maps"
+	"slices"
 	"time"
 
 	"github.com/evcorehq/ocpp16/events"
@@ -39,8 +41,8 @@ type ChargePoint struct {
 	identity           Identity
 	registrationStatus types.RegistrationStatus
 	boot               *bootnotification.Req
-	statuses           map[int32]StatusReport
-	meterValues        map[int32]types.MeterValue
+	statuses           map[types.Integer]StatusReport
+	meterValues        map[types.Integer]types.MeterValue
 }
 
 // New returns a Charge Point that has not sent a BootNotification yet.
@@ -129,7 +131,7 @@ func (c ChargePoint) ReportStatus(
 	receivedAt time.Time,
 ) (ChargePoint, []events.Event) {
 	report := StatusReport{Request: request, ReceivedAt: receivedAt}
-	connectorId := request.ConnectorId().Value()
+	connectorId := request.ConnectorId()
 
 	kept, ok := c.statuses[connectorId]
 	if ok && report.ReportedAt().Before(kept.ReportedAt()) {
@@ -149,7 +151,7 @@ func (c ChargePoint) ReportStatus(
 // the Charge Point has reported none for it. connectorId 0 is the Charge
 // Point main controller.
 func (c ChargePoint) Status(connectorId types.Integer) (StatusReport, bool) {
-	report, ok := c.statuses[connectorId.Value()]
+	report, ok := c.statuses[connectorId]
 
 	return report, ok
 }
@@ -167,7 +169,7 @@ func (c ChargePoint) Status(connectorId types.Integer) (StatusReport, bool) {
 func (c ChargePoint) RecordMeterValues(
 	request metervalues.Req,
 ) (ChargePoint, []events.Event) {
-	connectorId := request.ConnectorId().Value()
+	connectorId := request.ConnectorId()
 	recorded := []events.Event{MeterValuesRecorded{
 		Identity: c.identity,
 		Request:  request,
@@ -194,9 +196,25 @@ func (c ChargePoint) RecordMeterValues(
 func (c ChargePoint) LastMeterValue(
 	connectorId types.Integer,
 ) (types.MeterValue, bool) {
-	value, ok := c.meterValues[connectorId.Value()]
+	value, ok := c.meterValues[connectorId]
 
 	return value, ok
+}
+
+// Connectors returns each connectorId that the Charge Point has reported a
+// status or a meter value for, in ascending order. connectorId 0 is the
+// Charge Point main controller, or its main meter. With
+// [ChargePoint.Status] and [ChargePoint.LastMeterValue] it gives the whole
+// state of the connectors, which a store needs to save it.
+func (c ChargePoint) Connectors() []types.Integer {
+	reported := slices.AppendSeq(
+		slices.Collect(maps.Keys(c.statuses)), maps.Keys(c.meterValues),
+	)
+	slices.SortFunc(reported, func(a, b types.Integer) int {
+		return cmp.Compare(a.Value(), b.Value())
+	})
+
+	return slices.Compact(reported)
 }
 
 func newestMeterValue(values []types.MeterValue) (types.MeterValue, bool) {
@@ -219,10 +237,14 @@ func newestMeterValue(values []types.MeterValue) (types.MeterValue, bool) {
 
 // withEntry returns a copy of entries with key set to value, so a
 // ChargePoint never shares a changed map with an older copy of itself.
-func withEntry[V any](entries map[int32]V, key int32, value V) map[int32]V {
+func withEntry[V any](
+	entries map[types.Integer]V,
+	key types.Integer,
+	value V,
+) map[types.Integer]V {
 	changed := maps.Clone(entries)
 	if changed == nil {
-		changed = make(map[int32]V)
+		changed = make(map[types.Integer]V)
 	}
 
 	changed[key] = value
