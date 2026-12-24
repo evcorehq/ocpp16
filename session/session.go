@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -18,6 +19,9 @@ const unset time.Duration = 0
 
 // oneAnswer is the room of a waiter's channel: it gets one answer.
 const oneAnswer = 1
+
+// cancelTimeout bounds how long [Runner.Call] takes to give up a CALL.
+const cancelTimeout = 5 * time.Second
 
 // none is the count of users of a station lock that nobody holds.
 const none = 0
@@ -182,12 +186,7 @@ func (r *Runner) Open(ctx context.Context, conn Connection) error {
 		return fmt.Errorf(wrapLoad, err)
 	}
 
-	err = r.config.Store.Save(ctx, r.newSession(conn))
-	if err != nil {
-		return fmt.Errorf("session: save: %w", err)
-	}
-
-	return nil
+	return r.save(ctx, r.newSession(conn))
 }
 
 // Closed ends the session of a connection. Every caller of [Runner.Call]
@@ -210,8 +209,9 @@ func (r *Runner) Closed(ctx context.Context, conn Connection) error {
 // received at receivedAt.
 //
 // A CALL gets its answer from the HandleFunc. A CALL that was taken before
-// on the same connection is a repeat of an at-least-once delivery, and
-// Frame applies it once. A CALLRESULT or CALLERROR ends the CALL of the
+// on the same connection is a repeat of an at-least-once delivery. Frame
+// applies it once, and sends its answer again only when the answer did not
+// reach the Sender before. A CALLRESULT or CALLERROR ends the CALL of the
 // Central System it answers and goes to the caller of [Runner.Call] that
 // waits for it. Frame then sends the frames that may go on the wire, in
 // order.
@@ -257,7 +257,9 @@ func (r *Runner) Frame(
 // Call returns an error that wraps [ErrOffline] at once when the Charge
 // Point has no open connection, or later when it closes, [ErrNoAnswer]
 // when no answer comes within the timeout, and the error of ctx when ctx
-// ends first.
+// ends first. In the last two cases a CALL that still waits in the outbox
+// never goes on the wire, so the Charge Point does not act on a command
+// that nobody waits for. A CALL on the wire cannot be taken back.
 //
 //nolint:ireturn // The answer is a CallResult or a CallError.
 func (r *Runner) Call(
@@ -286,18 +288,54 @@ func (r *Runner) Call(
 	case got := <-answers:
 		return got.message, got.err
 	case <-timer.C:
-		return nil, fmt.Errorf(wrapAction, call.Action(), ErrNoAnswer)
+		err = fmt.Errorf(wrapAction, call.Action(), ErrNoAnswer)
 	case <-ctx.Done():
-		return nil, fmt.Errorf(wrapSession, ctx.Err())
+		err = fmt.Errorf(wrapSession, ctx.Err())
 	}
+
+	return nil, errors.Join(err, r.cancel(ctx, identity, call.UniqueId()))
 }
 
-// enqueue puts the CALL in the outbox of the Charge Point's session and
-// sends what may go on the wire, under the Charge Point's lock.
-func (r *Runner) enqueue(
+// cancel takes a CALL that nobody waits for out of the outbox. It changes
+// nothing when the CALL is on the wire already, or when the Charge Point
+// has gone. It works also after ctx has ended.
+func (r *Runner) cancel(
 	ctx context.Context,
 	identity string,
-	call ocpp16j.Call,
+	uniqueId ocpp16j.UniqueId,
+) error {
+	ctx, stop := context.WithTimeout(
+		context.WithoutCancel(ctx), cancelTimeout,
+	)
+	defer stop()
+
+	err := r.locked(ctx, identity, func() error {
+		current, err := r.load(ctx, identity)
+		if err != nil {
+			return err
+		}
+
+		current, err = current.Cancel(uniqueId.String())
+		if err != nil {
+			return fmt.Errorf(wrapSession, err)
+		}
+
+		return r.save(ctx, current)
+	})
+	if errors.Is(err, ErrOffline) ||
+		errors.Is(err, ocppcore.ErrNoPendingCall) {
+		return nil
+	}
+
+	return err
+}
+
+// locked runs work while it holds the Charge Point: across core instances
+// with the LockFunc, and in this process.
+func (r *Runner) locked(
+	ctx context.Context,
+	identity string,
+	work func() error,
 ) (err error) {
 	if r.config.Lock != nil {
 		unlock, lockErr := r.config.Lock(ctx, identity)
@@ -311,26 +349,36 @@ func (r *Runner) enqueue(
 	release := r.hold(identity)
 	defer release()
 
-	current, err := r.load(ctx, identity)
-	if err != nil {
-		return err
-	}
+	return work()
+}
 
-	frame, err := call.MarshalJSON()
-	if err != nil {
-		return fmt.Errorf("session: encode: %w", err)
-	}
+// enqueue puts the CALL in the outbox of the Charge Point's session and
+// sends what may go on the wire, under the Charge Point's lock.
+func (r *Runner) enqueue(
+	ctx context.Context,
+	identity string,
+	call ocpp16j.Call,
+) error {
+	return r.locked(ctx, identity, func() error {
+		current, err := r.load(ctx, identity)
+		if err != nil {
+			return err
+		}
 
-	current = r.expire(current)
+		frame, err := call.MarshalJSON()
+		if err != nil {
+			return fmt.Errorf("session: encode: %w", err)
+		}
 
-	current, err = current.Enqueue(
-		call.UniqueId().String(), call.Action().String(), string(frame),
-	)
-	if err != nil {
-		return fmt.Errorf(wrapSession, err)
-	}
+		current, err = r.expire(current).Enqueue(
+			call.UniqueId().String(), call.Action().String(), string(frame),
+		)
+		if err != nil {
+			return fmt.Errorf(wrapSession, err)
+		}
 
-	return r.saveAndFlush(ctx, current)
+		return r.saveAndFlush(ctx, current)
+	})
 }
 
 // receive answers a CALL of the Charge Point.
@@ -352,16 +400,18 @@ func (r *Runner) receive(
 		return fmt.Errorf("session: seen: %w", err)
 	}
 
-	if seen {
-		return nil
-	}
-
 	current, err := r.session(ctx, conn)
 	if err != nil {
 		return err
 	}
 
 	current = r.expire(current)
+
+	if seen {
+		// The CALL was handled, but its answer may never have reached the
+		// wire. Then it is still in the outbox.
+		return r.saveAndFlush(ctx, current)
+	}
 
 	current, err = current.Receive(
 		call.UniqueId().String(), call.Action().String(), receivedAt,
@@ -485,7 +535,9 @@ func (r *Runner) expire(current ocppcore.Session) ocppcore.Session {
 }
 
 // saveAndFlush takes the frames that may go on the wire, saves the
-// session with the keys, then sends the frames in order.
+// session with the keys, sends the frames in order, and saves the session
+// without the answers it sent. An answer that was not sent stays in the
+// outbox, and the next saveAndFlush sends it.
 func (r *Runner) saveAndFlush(
 	ctx context.Context,
 	current ocppcore.Session,
@@ -493,21 +545,54 @@ func (r *Runner) saveAndFlush(
 ) error {
 	current, ready := current.Flush(r.config.Now())
 
-	err := r.config.Store.Save(ctx, current, taken...)
+	err := r.save(ctx, current, taken...)
 	if err != nil {
-		return fmt.Errorf("session: save: %w", err)
+		return err
 	}
 
+	written, sendErr := r.send(ctx, current, ready)
+	if !slices.ContainsFunc(written, isAnswer) {
+		return sendErr
+	}
+
+	return errors.Join(sendErr, r.save(ctx, current.Written(written)))
+}
+
+// send writes the frames in order, and returns those it wrote before the
+// first fault.
+func (r *Runner) send(
+	ctx context.Context,
+	current ocppcore.Session,
+	frames []ocppcore.Outgoing,
+) ([]ocppcore.Outgoing, error) {
 	conn := Connection{
 		Identity:     current.Identity,
 		ConnectionId: current.ConnectionId,
 	}
 
-	for _, out := range ready {
-		err = r.config.Sender.Send(ctx, conn, []byte(out.Frame))
+	for index, out := range frames {
+		err := r.config.Sender.Send(ctx, conn, []byte(out.Frame))
 		if err != nil {
-			return fmt.Errorf("session: send: %w", err)
+			return frames[:index], fmt.Errorf("session: send: %w", err)
 		}
+	}
+
+	return frames, nil
+}
+
+// isAnswer reports whether out is a CALLRESULT or CALLERROR.
+func isAnswer(out ocppcore.Outgoing) bool {
+	return !out.Call
+}
+
+func (r *Runner) save(
+	ctx context.Context,
+	current ocppcore.Session,
+	taken ...ocppcore.MessageKey,
+) error {
+	err := r.config.Store.Save(ctx, current, taken...)
+	if err != nil {
+		return fmt.Errorf("session: save: %w", err)
 	}
 
 	return nil

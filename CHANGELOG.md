@@ -35,6 +35,10 @@ with the section names of Conventional Changelog. The project follows
 
 ### Features
 
+- Package `session`: an answer that was saved but not sent, because the
+  process stopped or the `Sender` failed, goes out when the CALL is
+  delivered again. `Runner.Call` takes back a CALL that still waits in the
+  outbox when its caller gives up, so the Charge Point never acts on it.
 - Package `grpc/command`: `Server` serves the OCPP 1.6 CommandService
   (ocppapi): one RPC for each of the nine Core operations that the Central
   System initiates (chapter 5). It builds the Call with ocpp16messages,
