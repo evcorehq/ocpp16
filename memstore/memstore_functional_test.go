@@ -8,6 +8,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/evcorehq/ocpp16/chargepoint"
 	"github.com/evcorehq/ocpp16/events"
@@ -94,6 +95,18 @@ func started(t *testing.T, value int) transaction.Transaction {
 	return result
 }
 
+// The time of receipt of every record.
+const (
+	receivedSeconds = 1_797_840_000
+	noNanoseconds   = 0
+)
+
+func record(event events.Event) events.Record {
+	return events.Record{
+		Event: event, ReceivedAt: time.Unix(receivedSeconds, noNanoseconds),
+	}
+}
+
 func TestChargePoint_NotFound(t *testing.T) {
 	t.Parallel()
 
@@ -111,7 +124,7 @@ func TestSaveChargePoint(t *testing.T) {
 	err := memory.SaveChargePoint(
 		t.Context(),
 		chargepoint.New(identity),
-		firstEvent,
+		record(firstEvent),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -174,7 +187,7 @@ func TestEvents(t *testing.T) {
 	err := memory.SaveChargePoint(
 		t.Context(),
 		chargepoint.New(identity),
-		firstEvent,
+		record(firstEvent),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -183,23 +196,23 @@ func TestEvents(t *testing.T) {
 	err = memory.SaveTransaction(
 		t.Context(),
 		started(t, transactionId),
-		secondEvent,
+		record(secondEvent),
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	saved := memory.Events()
-	if !slices.Equal(saved, []events.Event{
-		firstEvent,
-		secondEvent,
+	if !slices.Equal(saved, []events.Record{
+		record(firstEvent),
+		record(secondEvent),
 	}) {
 		t.Fatalf("Events() = %v", saved)
 	}
 
 	clear(saved)
 
-	if !slices.Contains(memory.Events(), events.Event(firstEvent)) {
+	if !slices.Contains(memory.Events(), record(firstEvent)) {
 		t.Error("Events() returned the outbox itself, not a copy")
 	}
 }
@@ -221,7 +234,7 @@ func TestStore_Concurrent(t *testing.T) {
 			_ = memory.SaveChargePoint(
 				t.Context(),
 				chargepoint.New(name),
-				namedEvent(name),
+				record(namedEvent(name)),
 			)
 			_, _ = memory.ChargePoint(t.Context(), name)
 			_ = memory.SaveTransaction(t.Context(), saved)

@@ -164,7 +164,7 @@ type failingStore struct {
 func (failingStore) SaveChargePoint(
 	context.Context,
 	chargepoint.ChargePoint,
-	...events.Event,
+	...events.Record,
 ) error {
 	return errStore
 }
@@ -284,9 +284,9 @@ func TestHandleCall_DataTransfer(t *testing.T) {
 	checkEvents(t, store, "ChargePointDataTransferred")
 
 	for _, saved := range store.Events() {
-		event, isTransfer := saved.(chargepoint.DataTransferred)
+		event, isTransfer := saved.Event.(chargepoint.DataTransferred)
 		if !isTransfer {
-			t.Fatalf("got %T, want chargepoint.DataTransferred", saved)
+			t.Fatalf("got %T, want chargepoint.DataTransferred", saved.Event)
 		}
 
 		if data := event.Request.Data(); data == nil || *data != `{"a":1}` {
@@ -541,8 +541,13 @@ func checkEvents(t *testing.T, store *memstore.Store, want ...string) {
 	t.Helper()
 
 	var got strings.Builder
-	for _, event := range store.Events() {
-		got.WriteString(" " + event.EventName())
+	for _, saved := range store.Events() {
+		got.WriteString(" " + saved.Event.EventName())
+
+		if !saved.ReceivedAt.Equal(clock()) {
+			t.Errorf("%s received at %s, want the Dispatcher's clock",
+				saved.Event.EventName(), saved.ReceivedAt)
+		}
 	}
 
 	names := strings.TrimSpace(got.String())

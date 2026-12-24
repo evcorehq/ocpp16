@@ -64,16 +64,22 @@ func (c *Client) BootNotification(
 	const operation = "BootNotification"
 
 	proto := &pb.BootNotificationRequest{
-		StationId:               string(chargePoint),
-		ChargeBoxSerialNumber:   optional(request.ChargeBoxSerialNumber()),
-		ChargePointModel:        request.ChargePointModel().Value(),
-		ChargePointSerialNumber: optional(request.ChargePointSerialNumber()),
-		ChargePointVendor:       request.ChargePointVendor().Value(),
-		FirmwareVersion:         optional(request.FirmwareVersion()),
-		Iccid:                   optional(request.Iccid()),
-		Imsi:                    optional(request.Imsi()),
-		MeterSerialNumber:       optional(request.MeterSerialNumber()),
-		MeterType:               optional(request.MeterType()),
+		StationId: string(chargePoint),
+		ChargeBoxSerialNumber: pbconv.OptionalText(
+			request.ChargeBoxSerialNumber(),
+		),
+		ChargePointModel: request.ChargePointModel().Value(),
+		ChargePointSerialNumber: pbconv.OptionalText(
+			request.ChargePointSerialNumber(),
+		),
+		ChargePointVendor: request.ChargePointVendor().Value(),
+		FirmwareVersion:   pbconv.OptionalText(request.FirmwareVersion()),
+		Iccid:             pbconv.OptionalText(request.Iccid()),
+		Imsi:              pbconv.OptionalText(request.Imsi()),
+		MeterSerialNumber: pbconv.OptionalText(
+			request.MeterSerialNumber(),
+		),
+		MeterType: pbconv.OptionalText(request.MeterType()),
 	}
 
 	answer, err := c.service.BootNotification(ctx, proto)
@@ -100,7 +106,7 @@ func (c *Client) Authorize(
 
 	answer, err := c.service.Authorize(ctx, &pb.AuthorizeRequest{
 		StationId: string(chargePoint),
-		IdTag:     idTag(request.IdTag()),
+		IdTag:     pbconv.IdTag(request.IdTag()),
 	})
 	if err != nil {
 		return authorize.Conf{}, failed(operation, err)
@@ -141,7 +147,7 @@ func (c *Client) StartTransaction(
 	answer, err := c.service.StartTransaction(ctx, &pb.StartTransactionRequest{
 		StationId:     string(chargePoint),
 		ConnectorId:   request.ConnectorId().Value(),
-		IdTag:         idTag(request.IdTag()),
+		IdTag:         pbconv.IdTag(request.IdTag()),
 		MeterStart:    request.MeterStart().Value(),
 		ReservationId: reservationID,
 		Timestamp:     pbconv.Timestamp(request.Timestamp()),
@@ -175,7 +181,7 @@ func (c *Client) StopTransaction(
 
 	answer, err := c.service.StopTransaction(ctx, &pb.StopTransactionRequest{
 		StationId:       string(chargePoint),
-		IdTag:           idTag(*tag),
+		IdTag:           pbconv.IdTag(*tag),
 		MeterStop:       request.MeterStop().Value(),
 		Timestamp:       pbconv.Timestamp(request.Timestamp()),
 		TransactionId:   request.TransactionId().Value(),
@@ -207,7 +213,7 @@ func (c *Client) DataTransfer(
 	answer, err := c.service.DataTransfer(ctx, &pb.DataTransferRequest{
 		StationId: string(chargePoint),
 		VendorId:  request.VendorId().Value(),
-		MessageId: optional(request.MessageId()),
+		MessageId: pbconv.OptionalText(request.MessageId()),
 		Data:      request.Data(),
 	})
 	if err != nil {
@@ -266,25 +272,4 @@ func failed(operation string, err error) error {
 // invalid wraps the reason an answer breaks the spec in [ErrInvalidAnswer].
 func invalid(operation string, err error) error {
 	return fmt.Errorf("%w: %s: %w", ErrInvalidAnswer, operation, err)
-}
-
-// idTag returns the text of an IdToken.
-func idTag(token types.IdToken) string {
-	return token.Value().Value()
-}
-
-// text is a CiString of ocpp16types.
-type text interface {
-	Value() string
-}
-
-// optional returns the text of an optional CiString, or nil.
-func optional[T text](value *T) *string {
-	if value == nil {
-		return nil
-	}
-
-	out := (*value).Value()
-
-	return &out
 }

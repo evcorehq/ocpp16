@@ -526,7 +526,12 @@ func (d *Dispatcher) saveChargePoint(
 	chargePoint chargepoint.ChargePoint,
 	saved ...events.Event,
 ) error {
-	err := d.store.SaveChargePoint(ctx, chargePoint, saved...)
+	records := make([]events.Record, len(saved))
+	for index, event := range saved {
+		records[index] = d.record(event)
+	}
+
+	err := d.store.SaveChargePoint(ctx, chargePoint, records...)
 	if err != nil {
 		return fmt.Errorf("dispatch: save charge point: %w", err)
 	}
@@ -540,12 +545,17 @@ func (d *Dispatcher) saveTransaction(
 	saved transaction.Transaction,
 	event events.Event,
 ) error {
-	err := d.store.SaveTransaction(ctx, saved, event)
+	err := d.store.SaveTransaction(ctx, saved, d.record(event))
 	if err != nil {
 		return fmt.Errorf("dispatch: save transaction: %w", err)
 	}
 
 	return nil
+}
+
+// record returns the event with the time of receipt: the Dispatcher's clock.
+func (d *Dispatcher) record(event events.Event) events.Record {
+	return events.Record{Event: event, ReceivedAt: d.now()}
 }
 
 // encode returns the Payload of a confirmation.

@@ -1,6 +1,6 @@
 package events
 
-import "context"
+import "time"
 
 // Event is a domain event of the OCPP 1.6 engine.
 //
@@ -11,10 +11,11 @@ type Event interface {
 	EventName() string
 }
 
-// Publisher sends events out of the engine.
-//
-// Publish returns an error when it cannot take the events. It never panics.
-type Publisher interface {
-	// Publish sends the events, in order.
-	Publish(ctx context.Context, events ...Event) error
+// Record is an event with the time the Central System received the message
+// that caused it. The store keeps each event as a Record.
+type Record struct {
+	// Event is the domain event.
+	Event Event
+	// ReceivedAt is the time the Central System received the message.
+	ReceivedAt time.Time
 }
