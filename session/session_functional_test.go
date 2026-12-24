@@ -48,8 +48,12 @@ const (
 	secondFrame = 1
 )
 
-// openFailed reports an error of Open.
-const openFailed = "Open: %v"
+// Texts of the test failures.
+const (
+	openFailed = "Open: %v"
+	wantBroken = "Frame: %v, want errBroken"
+	wantResult = "sent %v, want the CALLRESULT"
+)
 
 var errBroken = errors.New("broken")
 
@@ -206,7 +210,7 @@ func TestFrame_AnswersCall(t *testing.T) {
 	fix.frame(t, heartbeatCall)
 
 	if got := fix.sent.all(); !slices.Equal(got, []string{heartbeatResult}) {
-		t.Errorf("sent %v, want the CALLRESULT", got)
+		t.Errorf(wantResult, got)
 	}
 }
 
@@ -239,7 +243,7 @@ func TestFrame_WithoutSession(t *testing.T) {
 	fix.frame(t, heartbeatCall)
 
 	if len(fix.sent.all()) != oneFrame {
-		t.Errorf("sent %v, want the CALLRESULT", fix.sent.all())
+		t.Errorf(wantResult, fix.sent.all())
 	}
 }
 
@@ -289,7 +293,7 @@ func TestFrame_HandleFails(t *testing.T) {
 	err := fix.runner.Frame(context.Background(), conn(firstConn),
 		[]byte(heartbeatCall), time.Now())
 	if !errors.Is(err, errBroken) {
-		t.Errorf("Frame: %v, want errBroken", err)
+		t.Errorf(wantBroken, err)
 	}
 
 	if len(fix.sent.all()) != oneFrame {
@@ -440,8 +444,9 @@ func TestCall_Lock(t *testing.T) {
 	_, _ = fix.runner.Call(context.Background(), chargePoint,
 		newCall(t, resetId, ocpp16j.ActionReset, resetPayload))
 
-	if locked != oneFrame || unlocked != oneFrame {
-		t.Errorf("locked %d, unlocked %d; want once each", locked, unlocked)
+	// Once to send the CALL, and once to give it up.
+	if locked != twoFrames || unlocked != twoFrames {
+		t.Errorf("locked %d, unlocked %d; want twice each", locked, unlocked)
 	}
 
 	fix.runner.config.Lock = func(
@@ -578,4 +583,148 @@ func TestOpen_Repeated(t *testing.T) {
 	if got.err != nil {
 		t.Errorf("Call: %v, want the answer", got.err)
 	}
+}
+
+// failSend makes every later Send fail with err, or work when err is nil.
+func (s *sentFrames) failSend(err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.err = err
+}
+
+// The process saved the session and could not write the answer. The
+// repeated CALL is handled once, and its answer still reaches the Charge
+// Point.
+func TestFrame_RepeatSendsLostAnswer(t *testing.T) {
+	t.Parallel()
+
+	fix := newFixture(t, longWait)
+	fix.sent.failSend(errBroken)
+
+	err := fix.runner.Frame(context.Background(), conn(firstConn),
+		[]byte(heartbeatCall), time.Now())
+	if !errors.Is(err, errBroken) {
+		t.Fatalf(wantBroken, err)
+	}
+
+	fix.sent.failSend(nil)
+	fix.frame(t, heartbeatCall)
+	fix.frame(t, heartbeatCall)
+
+	if got := fix.sent.all(); !slices.Equal(got, []string{heartbeatResult}) {
+		t.Errorf("sent %v, want the CALLRESULT once", got)
+	}
+
+	if *fix.handled != oneFrame {
+		t.Errorf("handled %d times, want once", *fix.handled)
+	}
+}
+
+// failingSaves is a session store whose Save fails once saves are used up.
+type failingSaves struct {
+	ocppcore.MemoryStore
+
+	saves int
+}
+
+func (f *failingSaves) Save(
+	ctx context.Context,
+	current ocppcore.Session,
+	taken ...ocppcore.MessageKey,
+) error {
+	if f.saves == noFrames {
+		return errBroken
+	}
+
+	f.saves--
+
+	//nolint:wrapcheck // a test double
+	return f.MemoryStore.Save(ctx, current, taken...)
+}
+
+// Frame reports that it could not record the answer as written, so the
+// frame is delivered again.
+func TestFrame_SaveAfterWriteFails(t *testing.T) {
+	t.Parallel()
+
+	fix := newFixture(t, longWait)
+	// Open and the first save of the frame work; the second does not.
+	fix.runner.config.Store = &failingSaves{
+		MemoryStore: ocppcore.MemoryStore{}, saves: oneFrame,
+	}
+
+	err := fix.runner.Frame(context.Background(), conn(firstConn),
+		[]byte(heartbeatCall), time.Now())
+	if !errors.Is(err, errBroken) {
+		t.Errorf(wantBroken, err)
+	}
+
+	if got := fix.sent.all(); !slices.Equal(got, []string{heartbeatResult}) {
+		t.Errorf(wantResult, got)
+	}
+}
+
+// A caller that gives up takes its queued CALL back: the Charge Point must
+// not act on a command that nobody waits for.
+func TestCall_CanceledWhileQueued(t *testing.T) {
+	t.Parallel()
+
+	fix := newFixture(t, longWait)
+	reset := fix.callAsync(
+		newCall(t, resetId, ocpp16j.ActionReset, resetPayload),
+	)
+	fix.sent.waitFor(t, oneFrame)
+
+	ctx, cancel := context.WithTimeout(context.Background(), shortWait)
+	defer cancel()
+
+	_, err := fix.runner.Call(ctx, chargePoint,
+		newCall(t, unlockId, ocpp16j.ActionUnlockConnector, unlockPayload))
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Call: %v, want the error of the context", err)
+	}
+
+	fix.frame(t, resetResult)
+	<-reset
+
+	if got := fix.sent.all(); len(got) != oneFrame {
+		t.Errorf("sent %v, want only the Reset", got)
+	}
+}
+
+// Call reports that it could not take the queued CALL back.
+func TestCall_CancelFails(t *testing.T) {
+	t.Parallel()
+
+	fix := newFixture(t, longWait)
+	reset := fix.callAsync(
+		newCall(t, resetId, ocpp16j.ActionReset, resetPayload),
+	)
+	fix.sent.waitFor(t, oneFrame)
+
+	locks := noFrames
+	fix.runner.config.Lock = func(
+		context.Context, string,
+	) (func(context.Context) error, error) {
+		locks++
+		if locks > oneFrame {
+			return nil, errBroken
+		}
+
+		return func(context.Context) error { return nil }, nil
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), shortWait)
+	defer cancel()
+
+	_, err := fix.runner.Call(ctx, chargePoint,
+		newCall(t, unlockId, ocpp16j.ActionUnlockConnector, unlockPayload))
+	if !errors.Is(err, context.DeadlineExceeded) ||
+		!errors.Is(err, errBroken) {
+		t.Errorf("Call: %v, want both faults", err)
+	}
+
+	fix.frame(t, resetResult)
+	<-reset
 }
