@@ -73,7 +73,7 @@ go get github.com/evcorehq/ocpp16
 | --- | --- |
 | [`chargepoint`](chargepoint) | The Charge Point aggregate (Proposal): identity, registration status, last BootNotification, last status of each connector, newest meter value of each connector outside a transaction, and the DataTransfer event |
 | [`transaction`](transaction) | The transaction aggregate (Proposal): StartTransaction.req and .conf, the meter values of the transaction, StopTransaction.req; `Value` reads a sampled value as a decimal |
-| [`events`](events) | The event type and the events port |
+| [`events`](events) | The event type, and the record of a saved event with its time of receipt |
 | [`store`](store) | The repositories of the aggregates, and the transactionId sequence, a port |
 | [`decider`](decider) | The Decider port: business answers from the CSMS |
 | [`outbound`](outbound) | The Calls of the nine Core operations that the Central System initiates, and the decoding of their answers |
@@ -81,7 +81,8 @@ go get github.com/evcorehq/ocpp16
 | [`memstore`](memstore) | An in-memory store, safe for concurrent use |
 | [`grpc/decider`](grpc/decider) | The Decider client: implements the `decider` port over the DeciderService of the CSMS (gRPC) |
 | [`grpc/command`](grpc/command) | The Command server: serves the CommandService (gRPC), sends each of the nine Core commands to the Charge Point through a `Caller` and returns its answer as typed data |
-| [`grpc/events`](grpc/events), [`grpc/data`](grpc/data) | The gRPC servers of the Events and Data APIs, empty until M1 fills them |
+| [`grpc/events`](grpc/events) | The Events server: serves the EventsService (gRPC), a stream of what the Charge Points reported, from the `Log` port on the outbox of the store; `NewEvent` gives the proto form of a domain event |
+| [`grpc/data`](grpc/data) | The gRPC server of the Data API, empty until it is built |
 | [`session`](session) | The OCPP-J session of each Charge Point connection: answers to CALLs, one CALL of the Central System in flight, duplicates and timeouts, on the ocppcore session store |
 
 The domain packages (`chargepoint`, `transaction`, `events`) import only the
@@ -103,7 +104,9 @@ if err != nil {
 }
 
 memory := memstore.New()
-err = memory.SaveChargePoint(ctx, chargePoint, event)
+err = memory.SaveChargePoint(
+    ctx, chargePoint, events.Record{Event: event, ReceivedAt: time.Now()},
+)
 ```
 
 The Central System asks a Charge Point for a hard reset (section 5.14):

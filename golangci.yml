@@ -105,6 +105,7 @@ linters:
             - "**/chargepoint/*.go"
             - "**/transaction/*.go"
             - "**/events/*.go"
+            - "!**/grpc/**"
           allow:
             - $gostd
             - github.com/evcorehq/ocpp16/chargepoint

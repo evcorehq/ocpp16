@@ -184,3 +184,40 @@ func chargingRateUnits() []types.ChargingRateUnitType {
 		types.ChargingRateUnitTypeA,
 	}
 }
+
+// errorCodes lists ChargePointErrorCode (section 7.6).
+func errorCodes() []types.ChargePointErrorCode {
+	return []types.ChargePointErrorCode{
+		types.ChargePointErrorCodeConnectorLockFailure,
+		types.ChargePointErrorCodeEVCommunicationError,
+		types.ChargePointErrorCodeGroundFailure,
+		types.ChargePointErrorCodeHighTemperature,
+		types.ChargePointErrorCodeInternalError,
+		types.ChargePointErrorCodeLocalListConflict,
+		types.ChargePointErrorCodeNoError,
+		types.ChargePointErrorCodeOtherError,
+		types.ChargePointErrorCodeOverCurrentFailure,
+		types.ChargePointErrorCodeOverVoltage,
+		types.ChargePointErrorCodePowerMeterFailure,
+		types.ChargePointErrorCodePowerSwitchFailure,
+		types.ChargePointErrorCodeReaderFailure,
+		types.ChargePointErrorCodeResetFailure,
+		types.ChargePointErrorCodeUnderVoltage,
+		types.ChargePointErrorCodeWeakSignal,
+	}
+}
+
+// chargePointStatuses lists ChargePointStatus (section 7.7).
+func chargePointStatuses() []types.ChargePointStatus {
+	return []types.ChargePointStatus{
+		types.ChargePointStatusAvailable,
+		types.ChargePointStatusPreparing,
+		types.ChargePointStatusCharging,
+		types.ChargePointStatusSuspendedEVSE,
+		types.ChargePointStatusSuspendedEV,
+		types.ChargePointStatusFinishing,
+		types.ChargePointStatusReserved,
+		types.ChargePointStatusUnavailable,
+		types.ChargePointStatusFaulted,
+	}
+}

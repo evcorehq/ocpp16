@@ -57,7 +57,7 @@ type Store struct {
 	chargePoints      map[identityKey]chargepoint.ChargePoint
 	transactions      map[transactionKey]transaction.Transaction
 	lastTransactionId int32
-	outbox            []events.Event
+	outbox            []events.Record
 }
 
 // New returns an empty store.
@@ -96,7 +96,7 @@ func (s *Store) ChargePoint(
 func (s *Store) SaveChargePoint(
 	_ context.Context,
 	chargePoint chargepoint.ChargePoint,
-	saved ...events.Event,
+	saved ...events.Record,
 ) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -161,7 +161,7 @@ func (s *Store) Transaction(
 func (s *Store) SaveTransaction(
 	_ context.Context,
 	saved transaction.Transaction,
-	savedEvents ...events.Event,
+	savedEvents ...events.Record,
 ) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -176,7 +176,7 @@ func (s *Store) SaveTransaction(
 }
 
 // Events returns a copy of the outbox: every saved event, in order.
-func (s *Store) Events() []events.Event {
+func (s *Store) Events() []events.Record {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 

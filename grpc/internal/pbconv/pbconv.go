@@ -197,3 +197,89 @@ func sampledValues(values []types.SampledValue) []*pb.SampledValue {
 
 	return out
 }
+
+// IdTag returns the text of an IdToken (section 7.28).
+func IdTag(token types.IdToken) string {
+	return token.Value().Value()
+}
+
+// text is a CiString of ocpp16types.
+type text interface {
+	Value() string
+}
+
+// OptionalText returns the text of an optional CiString, or nil.
+func OptionalText[T text](value *T) *string {
+	if value == nil {
+		return nil
+	}
+
+	out := (*value).Value()
+
+	return &out
+}
+
+// OptionalInt32 returns the number of an optional integer, or nil.
+func OptionalInt32(value *types.Integer) *int32 {
+	if value == nil {
+		return nil
+	}
+
+	out := value.Value()
+
+	return &out
+}
+
+// OptionalTimestamp returns the proto form of an optional dateTime, or nil.
+func OptionalTimestamp(value *types.DateTime) *timestamppb.Timestamp {
+	if value == nil {
+		return nil
+	}
+
+	return Timestamp(*value)
+}
+
+// IdTagInfoProto returns the proto form of an optional IdTagInfo (section
+// 7.27), or nil.
+func IdTagInfoProto(value *types.IdTagInfo) *pb.IdTagInfo {
+	if value == nil {
+		return nil
+	}
+
+	var parent *string
+
+	if token := value.ParentIdTag(); token != nil {
+		tag := IdTag(*token)
+		parent = &tag
+	}
+
+	return &pb.IdTagInfo{
+		Status: ProtoValue[pb.AuthorizationStatus](
+			value.Status(), authorizationStatuses(),
+		),
+		ExpiryDate:  OptionalTimestamp(value.ExpiryDate()),
+		ParentIdTag: parent,
+	}
+}
+
+// RegistrationStatusProto returns the proto value of a RegistrationStatus
+// (section 7.38).
+func RegistrationStatusProto(
+	value types.RegistrationStatus,
+) pb.RegistrationStatus {
+	return ProtoValue[pb.RegistrationStatus](value, registrationStatuses())
+}
+
+// ChargePointErrorCode returns the proto value of a ChargePointErrorCode
+// (section 7.6).
+func ChargePointErrorCode(
+	value types.ChargePointErrorCode,
+) pb.ChargePointErrorCode {
+	return ProtoValue[pb.ChargePointErrorCode](value, errorCodes())
+}
+
+// ChargePointStatus returns the proto value of a ChargePointStatus (section
+// 7.7).
+func ChargePointStatus(value types.ChargePointStatus) pb.ChargePointStatus {
+	return ProtoValue[pb.ChargePointStatus](value, chargePointStatuses())
+}

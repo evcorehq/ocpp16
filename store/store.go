@@ -26,7 +26,7 @@ type ChargePoints interface {
 	SaveChargePoint(
 		ctx context.Context,
 		chargePoint chargepoint.ChargePoint,
-		saved ...events.Event,
+		saved ...events.Record,
 	) error
 }
 
@@ -52,6 +52,6 @@ type Transactions interface {
 	SaveTransaction(
 		ctx context.Context,
 		savedTransaction transaction.Transaction,
-		saved ...events.Event,
+		saved ...events.Record,
 	) error
 }

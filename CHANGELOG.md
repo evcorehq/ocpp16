@@ -10,6 +10,12 @@ with the section names of Conventional Changelog. The project follows
 
 ### ⚠ BREAKING CHANGES
 
+- `store.ChargePoints.SaveChargePoint` and
+  `store.Transactions.SaveTransaction` take `events.Record` values: each
+  event with the time the Central System received its message.
+  `memstore.Store.Events` returns them. The Events API needs that time.
+- Remove `events.Publisher`: nothing used it. Events leave the engine
+  through the outbox of the store, and `grpc/events` reads them there.
 - The `decider.Decider` port has three new methods: `StartTransaction` and
   `StopTransaction` give the idTagInfo of a transaction message, and
   `DataTransfer` answers a DataTransfer.req of the Charge Point. A Decider
@@ -35,6 +41,13 @@ with the section names of Conventional Changelog. The project follows
 
 ### Features
 
+- Package `grpc/events`: `Server` serves the OCPP 1.6 EventsService
+  (ocppapi). `Subscribe` sends every saved event after
+  `after_event_id`, then each new one, from the `Log` port on the outbox of
+  the store. A CSMS that comes back goes on where it stopped. `NewEvent`
+  gives the proto form of a domain event.
+- `chargepoint.Connected` and `chargepoint.Disconnected`: the events of the
+  WebSocket connection of a Charge Point.
 - `chargepoint.ChargePoint.Connectors` lists each connectorId that the
   Charge Point has reported a status or a meter value for, so a store
   adapter outside this module can save the whole aggregate.

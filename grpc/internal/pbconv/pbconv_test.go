@@ -143,6 +143,8 @@ func TestLists_matchProto(t *testing.T) {
 	checkList(t, phases(), enums.ByName("Phase"))
 	checkList(t, locations(), enums.ByName("Location"))
 	checkList(t, unitsOfMeasure(), enums.ByName("UnitOfMeasure"))
+	checkList(t, errorCodes(), enums.ByName("ChargePointErrorCode"))
+	checkList(t, chargePointStatuses(), enums.ByName("ChargePointStatus"))
 }
 
 // A timestamp becomes a dateTime and back without change.

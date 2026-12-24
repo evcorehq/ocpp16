@@ -1,8 +1,15 @@
-// Package events will hold the Events API of OCPP 1.6: the domain events of
-// package events, sent to the CSMS.
+// Package events is the Events API of OCPP 1.6: [Server] sends what the
+// Charge Points reported to the CSMS, as the EventsService defined in
+// [github.com/evcorehq/ocppapi/ocpp16/events] (ADR 0014 and ADR 0015 in
+// evcorehq/ocpp).
 //
-// The protos and their generated Go code live in
-// github.com/evcorehq/ocppapi. This package is empty until the OCPP 1.6
-// APIs exist there (M1). An embedder that does not use gRPC does not import
-// it.
+// The store saves each domain event with the state change it describes, in
+// its outbox. The Server reads that outbox through the [Log] port, so it
+// holds no state: any instance can serve any subscriber, and a subscriber
+// that comes back goes on after the last event it handled.
+//
+// [NewEvent] turns a domain event into its proto form. A store that keeps
+// the proto form uses it when it saves the event.
+//
+// An embedder that does not use gRPC does not import this package.
 package events
