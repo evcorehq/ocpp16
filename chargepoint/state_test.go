@@ -3,6 +3,7 @@
 package chargepoint_test
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -21,6 +22,7 @@ const (
 
 	mainController = 0
 	connector      = 1
+	otherConnector = 2
 
 	eventNameFormat = "EventName() = %q"
 	oneEvent        = 1
@@ -401,5 +403,40 @@ func TestDataTransferred(t *testing.T) {
 
 	if got := transferred.Request.Data(); got == nil || *got != data {
 		t.Errorf("Request.Data() = %v, want %q", got, data)
+	}
+}
+
+// Connectors names each connector once, in ascending order, whichever
+// message reported it.
+func TestConnectors(t *testing.T) {
+	t.Parallel()
+
+	chargePoint := chargepoint.New(identity)
+	if got := chargePoint.Connectors(); len(got) != mainController {
+		t.Errorf("Connectors() of a new Charge Point = %v", got)
+	}
+
+	for _, connectorId := range []int{otherConnector, connector} {
+		chargePoint, _ = chargePoint.ReportStatus(
+			statusRequest(
+				t, connectorId, types.ChargePointStatusAvailable, earlier,
+			),
+			receivedAt(t),
+		)
+	}
+
+	for _, connectorId := range []int{connector, mainController} {
+		chargePoint, _ = chargePoint.RecordMeterValues(
+			meterRequest(t, connectorId, earlier),
+		)
+	}
+
+	want := []types.Integer{
+		integer(t, mainController),
+		integer(t, connector),
+		integer(t, otherConnector),
+	}
+	if got := chargePoint.Connectors(); !slices.Equal(got, want) {
+		t.Errorf("Connectors() = %v, want %v", got, want)
 	}
 }
