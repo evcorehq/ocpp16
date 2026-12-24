@@ -41,6 +41,15 @@ with the section names of Conventional Changelog. The project follows
 
 ### Features
 
+- Packages `outbound` and `grpc/command`: CancelReservation,
+  GetDiagnostics, GetLocalListVersion, ReserveNow, SendLocalList,
+  TriggerMessage and UpdateFirmware. Every operation of chapter 5 is there
+  but the three of the Smart Charging profile.
+- Package `dispatch` answers DiagnosticsStatusNotification and
+  FirmwareStatusNotification (sections 4.4 and 4.5). It saves each one as
+  an event, `chargepoint.DiagnosticsStatusReported` or
+  `chargepoint.FirmwareStatusReported`, which `grpc/events` sends to the
+  CSMS.
 - Package `grpc/events`: `Server` serves the OCPP 1.6 EventsService
   (ocppapi). `Subscribe` sends every saved event after
   `after_event_id`, then each new one, from the `Log` port on the outbox of

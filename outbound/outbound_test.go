@@ -10,18 +10,29 @@ import (
 
 	"github.com/evcorehq/ocpp16/outbound"
 	"github.com/evcorehq/ocpp16j"
+	"github.com/evcorehq/ocpp16messages/cancelreservation"
 	"github.com/evcorehq/ocpp16messages/changeavailability"
 	"github.com/evcorehq/ocpp16messages/changeconfiguration"
 	"github.com/evcorehq/ocpp16messages/clearcache"
 	"github.com/evcorehq/ocpp16messages/datatransfer"
 	"github.com/evcorehq/ocpp16messages/getconfiguration"
+	"github.com/evcorehq/ocpp16messages/getdiagnostics"
+	"github.com/evcorehq/ocpp16messages/getlocallistversion"
 	"github.com/evcorehq/ocpp16messages/remotestarttransaction"
 	"github.com/evcorehq/ocpp16messages/remotestoptransaction"
+	"github.com/evcorehq/ocpp16messages/reservenow"
 	"github.com/evcorehq/ocpp16messages/reset"
+	"github.com/evcorehq/ocpp16messages/sendlocallist"
+	"github.com/evcorehq/ocpp16messages/triggermessage"
 	"github.com/evcorehq/ocpp16messages/unlockconnector"
+	"github.com/evcorehq/ocpp16messages/updatefirmware"
 )
 
-const messageId = "19223201"
+const (
+	messageId = "19223201"
+	// noFields is the payload of a message without fields.
+	noFields = `{}`
+)
 
 // callOf reads payload as the request R, the way the Charge Point would
 // read it, and returns the JSON text of the Call that sends it.
@@ -51,17 +62,20 @@ func callOf[R outbound.Request](t *testing.T, payload string) string {
 	return string(text)
 }
 
+// callCase is one operation with the payload of its .req and its Action.
+type callCase struct {
+	name    string
+	call    func(t *testing.T, payload string) string
+	payload string
+	action  string
+}
+
 // Each Core operation of chapter 5 goes out as a Call with its own Action
 // (OCPP-J 1.6, section 4.2.1, Table 4) and the payload of its .req message.
 func TestNewCall_CoreOperations(t *testing.T) {
 	t.Parallel()
 
-	tests := []struct {
-		name    string
-		call    func(t *testing.T, payload string) string
-		payload string
-		action  string
-	}{
+	tests := []callCase{
 		{
 			"section 5.2", callOf[changeavailability.Req],
 			`{"connectorId":1,"type":"Inoperative"}`, "ChangeAvailability",
@@ -70,7 +84,7 @@ func TestNewCall_CoreOperations(t *testing.T) {
 			"section 5.3", callOf[changeconfiguration.Req],
 			`{"key":"HeartbeatInterval","value":"300"}`, "ChangeConfiguration",
 		},
-		{"section 5.4", callOf[clearcache.Req], `{}`, "ClearCache"},
+		{"section 5.4", callOf[clearcache.Req], noFields, "ClearCache"},
 		{
 			"section 5.6", callOf[datatransfer.Req],
 			`{"vendorId":"com.example","messageId":"Hello","data":"x"}`,
@@ -99,13 +113,70 @@ func TestNewCall_CoreOperations(t *testing.T) {
 		t.Run(test.action+", "+test.name, func(t *testing.T) {
 			t.Parallel()
 
-			want := fmt.Sprintf(
-				`[2,%q,%q,%s]`, messageId, test.action, test.payload,
-			)
-			if got := test.call(t, test.payload); got != want {
-				t.Errorf("got %s, want %s", got, want)
-			}
+			checkCall(t, test)
 		})
+	}
+}
+
+// The operations of the other feature profiles (section 3.3, Table 2) go out
+// the same way.
+func TestNewCall_OtherProfiles(t *testing.T) {
+	t.Parallel()
+
+	tests := []callCase{
+		{
+			"section 5.1", callOf[cancelreservation.Req],
+			`{"reservationId":7}`, "CancelReservation",
+		},
+		{
+			"section 5.9", callOf[getdiagnostics.Req],
+			`{"location":"ftp://example.com/logs","retries":2}`,
+			"GetDiagnostics",
+		},
+		{
+			"section 5.10", callOf[getlocallistversion.Req],
+			noFields, "GetLocalListVersion",
+		},
+		{
+			"section 5.13", callOf[reservenow.Req],
+			`{"connectorId":1,"expiryDate":"2026-12-21T13:00:00Z",` +
+				`"idTag":"B4A63CDF","reservationId":7}`,
+			"ReserveNow",
+		},
+		{
+			"section 5.15", callOf[sendlocallist.Req],
+			`{"listVersion":3,"localAuthorizationList":` +
+				`[{"idTag":"B4A63CDF"}],"updateType":"Differential"}`,
+			"SendLocalList",
+		},
+		{
+			"section 5.17", callOf[triggermessage.Req],
+			`{"requestedMessage":"Heartbeat"}`, "TriggerMessage",
+		},
+		{
+			"section 5.19", callOf[updatefirmware.Req],
+			`{"location":"https://example.com/fw",` +
+				`"retrieveDate":"2026-12-21T13:00:00Z"}`,
+			"UpdateFirmware",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.action+", "+test.name, func(t *testing.T) {
+			t.Parallel()
+
+			checkCall(t, test)
+		})
+	}
+}
+
+// checkCall checks the JSON text of the Call of test.
+func checkCall(t *testing.T, test callCase) {
+	t.Helper()
+
+	want := fmt.Sprintf(`[2,%q,%q,%s]`, messageId, test.action, test.payload)
+	if got := test.call(t, test.payload); got != want {
+		t.Errorf("got %s, want %s", got, want)
 	}
 }
 
@@ -186,6 +257,47 @@ func TestDecodeConf_CoreOperations(t *testing.T) {
 	}
 }
 
+// The operations of the other feature profiles have their .conf too.
+func TestDecodeConf_OtherProfiles(t *testing.T) {
+	t.Parallel()
+
+	const rejected = `{"status":"Rejected"}`
+
+	tests := []struct {
+		action  ocpp16j.Action
+		payload string
+		want    any
+	}{
+		{
+			ocpp16j.ActionCancelReservation, rejected,
+			cancelreservation.Conf{},
+		},
+		{
+			ocpp16j.ActionGetDiagnostics, `{"fileName":"cp.log"}`,
+			getdiagnostics.Conf{},
+		},
+		{
+			ocpp16j.ActionGetLocalListVersion, `{"listVersion":-1}`,
+			getlocallistversion.Conf{},
+		},
+		{ocpp16j.ActionReserveNow, rejected, reservenow.Conf{}},
+		{
+			ocpp16j.ActionSendLocalList, `{"status":"VersionMismatch"}`,
+			sendlocallist.Conf{},
+		},
+		{ocpp16j.ActionTriggerMessage, rejected, triggermessage.Conf{}},
+		{ocpp16j.ActionUpdateFirmware, noFields, updatefirmware.Conf{}},
+	}
+
+	for _, test := range tests {
+		t.Run(test.action.String(), func(t *testing.T) {
+			t.Parallel()
+
+			checkConf(t, test.action, test.payload, test.want)
+		})
+	}
+}
+
 // checkConf checks that DecodeConf reads payload as a value of the type of
 // want.
 func checkConf(
@@ -227,17 +339,17 @@ func TestDecodeConf_ExtraField(t *testing.T) {
 	}
 }
 
-// An Action outside the nine Core operations of chapter 5 has no
-// confirmation here.
+// An Action that the Charge Point initiates, one of the Smart Charging
+// profile, or an unknown one has no confirmation here.
 func TestDecodeConf_UnsupportedAction(t *testing.T) {
 	t.Parallel()
 
 	for _, action := range []ocpp16j.Action{
 		ocpp16j.ActionBootNotification,
-		ocpp16j.ActionTriggerMessage,
+		ocpp16j.ActionSetChargingProfile,
 		"Unknown",
 	} {
-		_, err := outbound.DecodeConf(action, json.RawMessage(`{}`))
+		_, err := outbound.DecodeConf(action, json.RawMessage(noFields))
 		if !errors.Is(err, outbound.ErrUnsupportedAction) {
 			t.Errorf("%s: got %v, want ErrUnsupportedAction", action, err)
 		}

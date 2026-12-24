@@ -70,3 +70,62 @@ func unlockStatuses() []types.UnlockStatus {
 		types.UnlockStatusNotSupported,
 	}
 }
+
+// cancelReservationStatuses lists CancelReservationStatus (OCPP 1.6, section
+// 7.5).
+func cancelReservationStatuses() []types.CancelReservationStatus {
+	return []types.CancelReservationStatus{
+		types.CancelReservationStatusAccepted,
+		types.CancelReservationStatusRejected,
+	}
+}
+
+// reservationStatuses lists ReservationStatus (OCPP 1.6, section 7.40).
+func reservationStatuses() []types.ReservationStatus {
+	return []types.ReservationStatus{
+		types.ReservationStatusAccepted,
+		types.ReservationStatusFaulted,
+		types.ReservationStatusOccupied,
+		types.ReservationStatusRejected,
+		types.ReservationStatusUnavailable,
+	}
+}
+
+// updateTypes lists UpdateType (OCPP 1.6, section 7.48).
+func updateTypes() []types.UpdateType {
+	return []types.UpdateType{
+		types.UpdateTypeDifferential,
+		types.UpdateTypeFull,
+	}
+}
+
+// updateStatuses lists UpdateStatus (OCPP 1.6, section 7.47).
+func updateStatuses() []types.UpdateStatus {
+	return []types.UpdateStatus{
+		types.UpdateStatusAccepted,
+		types.UpdateStatusFailed,
+		types.UpdateStatusNotSupported,
+		types.UpdateStatusVersionMismatch,
+	}
+}
+
+// messageTriggers lists MessageTrigger (OCPP 1.6, section 7.32).
+func messageTriggers() []types.MessageTrigger {
+	return []types.MessageTrigger{
+		types.MessageTriggerBootNotification,
+		types.MessageTriggerDiagnosticsStatusNotification,
+		types.MessageTriggerFirmwareStatusNotification,
+		types.MessageTriggerHeartbeat,
+		types.MessageTriggerMeterValues,
+		types.MessageTriggerStatusNotification,
+	}
+}
+
+// triggerMessageStatuses lists TriggerMessageStatus (OCPP 1.6, section 7.44).
+func triggerMessageStatuses() []types.TriggerMessageStatus {
+	return []types.TriggerMessageStatus{
+		types.TriggerMessageStatusAccepted,
+		types.TriggerMessageStatusRejected,
+		types.TriggerMessageStatusNotImplemented,
+	}
+}

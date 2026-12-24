@@ -343,6 +343,24 @@ func TestHandleCall_StatusNotification(t *testing.T) {
 	checkEvents(t, store, "ChargePointStatusReported")
 }
 
+// The status of a diagnostics upload and of a firmware update is one event
+// each (OCPP 1.6, sections 4.4 and 4.5). The answers have no fields.
+func TestHandleCall_ProgressReports(t *testing.T) {
+	t.Parallel()
+
+	store := memstore.New()
+	dispatcher := newDispatcher(store, nil)
+
+	mustHandle(t, dispatcher, ocpp16j.ActionDiagnosticsStatusNotification,
+		`{"status":"Uploaded"}`, emptyConf)
+	mustHandle(t, dispatcher, ocpp16j.ActionFirmwareStatusNotification,
+		`{"status":"Installed"}`, emptyConf)
+
+	checkEvents(t, store,
+		"ChargePointDiagnosticsStatusReported",
+		"ChargePointFirmwareStatusReported")
+}
+
 // A transaction runs from StartTransaction to StopTransaction (OCPP 1.6,
 // sections 4.8, 4.7 and 4.10). The Central System issues the transactionId,
 // the Decider gives the idTagInfo, and the meter values go to the

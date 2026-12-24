@@ -95,12 +95,6 @@ func TestHandleCall_Action(t *testing.T) {
 			`[4,"19223201","NotSupported","Requested Action is recognized ` +
 				`but not supported by the receiver",{}]`,
 		},
-		{
-			"an operation of another feature profile (section 3.3)",
-			ocpp16j.ActionFirmwareStatusNotification,
-			`[4,"19223201","NotSupported","Requested Action is recognized ` +
-				`but not supported by the receiver",{}]`,
-		},
 	}
 
 	for _, test := range tests {

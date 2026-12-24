@@ -67,12 +67,12 @@ func IdTagInfo(field string, value *pb.IdTagInfo) (types.IdTagInfo, error) {
 		return types.IdTagInfo{}, err
 	}
 
-	expiry, err := optionalDateTime(field+".expiryDate", value.GetExpiryDate())
+	expiry, err := OptionalDateTime(field+".expiryDate", value.GetExpiryDate())
 	if err != nil {
 		return types.IdTagInfo{}, err
 	}
 
-	parent, err := optionalIdToken(field+".parentIdTag", value.ParentIdTag)
+	parent, err := OptionalIdToken(field+".parentIdTag", value.ParentIdTag)
 	if err != nil {
 		return types.IdTagInfo{}, err
 	}
@@ -89,9 +89,9 @@ func IdTagInfo(field string, value *pb.IdTagInfo) (types.IdTagInfo, error) {
 	return info, nil
 }
 
-// optionalDateTime returns nil for an unset timestamp, and the checked
+// OptionalDateTime returns nil for an unset timestamp, and the checked
 // dateTime otherwise.
-func optionalDateTime(
+func OptionalDateTime(
 	field string,
 	value *timestamppb.Timestamp,
 ) (*types.DateTime, error) {
@@ -107,21 +107,30 @@ func optionalDateTime(
 	return &dateTime, nil
 }
 
-// optionalIdToken returns nil for an unset idTag, and the checked IdToken
+// OptionalIdToken returns nil for an unset idTag, and the checked IdToken
 // otherwise.
-func optionalIdToken(field string, value *string) (*types.IdToken, error) {
+func OptionalIdToken(field string, value *string) (*types.IdToken, error) {
 	if value == nil {
 		return nil, nil //nolint:nilnil // nil means not sent.
 	}
 
-	text, err := types.NewCiString20Type(*value)
+	token, err := IdToken(field, *value)
 	if err != nil {
-		return nil, fmt.Errorf(fieldError, field, err)
+		return nil, err
 	}
 
-	token := types.NewIdToken(text)
-
 	return &token, nil
+}
+
+// IdToken returns the IdToken of an idTag (section 7.28), checked by
+// ocpp16types.
+func IdToken(field, value string) (types.IdToken, error) {
+	text, err := types.NewCiString20Type(value)
+	if err != nil {
+		return types.IdToken{}, fmt.Errorf(fieldError, field, err)
+	}
+
+	return types.NewIdToken(text), nil
 }
 
 // RegistrationStatus returns the RegistrationStatus of a proto value

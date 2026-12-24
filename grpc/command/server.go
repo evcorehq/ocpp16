@@ -62,8 +62,14 @@ type Caller interface {
 // have, such as one a newer ocppapi adds.
 type unimplemented = pb.UnimplementedCommandServiceServer
 
-// connectorIDField is the name of the connectorId field in errors.
-const connectorIDField = "connectorId"
+// The names in errors of the fields that several requests have.
+const (
+	connectorIDField   = "connectorId"
+	idTagField         = "idTag"
+	reservationIDField = "reservationId"
+	retriesField       = "retries"
+	retryIntervalField = "retryInterval"
+)
 
 // Server is the CommandService of OCPP 1.6.
 //
@@ -369,9 +375,9 @@ func remoteStartRequest(
 		return remotestarttransaction.Req{}, err
 	}
 
-	tag, err := types.NewCiString20Type(req.GetIdTag())
+	tag, err := pbconv.IdToken(idTagField, req.GetIdTag())
 	if err != nil {
-		return remotestarttransaction.Req{}, fmt.Errorf("idTag: %w", err)
+		return remotestarttransaction.Req{}, err
 	}
 
 	profile, err := pbconv.ChargingProfile(
@@ -383,7 +389,7 @@ func remoteStartRequest(
 
 	return remotestarttransaction.NewReq(remotestarttransaction.ReqFields{
 		ConnectorId:     connector,
-		IdTag:           types.NewIdToken(tag),
+		IdTag:           tag,
 		ChargingProfile: profile,
 	})
 }
