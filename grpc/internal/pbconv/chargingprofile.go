@@ -57,12 +57,12 @@ func chargingProfileFields(
 		return fields, err
 	}
 
-	validFrom, err := optionalDateTime(field+".validFrom", value.GetValidFrom())
+	validFrom, err := OptionalDateTime(field+".validFrom", value.GetValidFrom())
 	if err != nil {
 		return fields, err
 	}
 
-	validTo, err := optionalDateTime(field+".validTo", value.GetValidTo())
+	validTo, err := OptionalDateTime(field+".validTo", value.GetValidTo())
 	if err != nil {
 		return fields, err
 	}
@@ -149,7 +149,7 @@ func chargingSchedule(
 		return types.ChargingSchedule{}, err
 	}
 
-	start, err := optionalDateTime(
+	start, err := OptionalDateTime(
 		field+".startSchedule", value.GetStartSchedule(),
 	)
 	if err != nil {

@@ -1,10 +1,10 @@
-// Package dispatch answers the Core operations that a Charge Point
-// initiates.
+// Package dispatch answers the operations that a Charge Point initiates.
 //
-// OCPP 1.6 chapter 4 lists the operations that a Charge Point initiates.
-// The Core profile (section 3.3, Table 2) holds eight of them: Authorize,
-// BootNotification, DataTransfer, Heartbeat, MeterValues, StartTransaction,
-// StatusNotification and StopTransaction.
+// OCPP 1.6 chapter 4 lists ten of them. The Core profile (section 3.3, Table
+// 2) holds eight: Authorize, BootNotification, DataTransfer, Heartbeat,
+// MeterValues, StartTransaction, StatusNotification and StopTransaction. The
+// Firmware Management profile holds DiagnosticsStatusNotification and
+// FirmwareStatusNotification.
 //
 // [Dispatcher.HandleCall] takes one OCPP-J Call of a Charge Point and
 // returns the message that answers it: a CallResult with the .conf of the
@@ -21,10 +21,8 @@
 //
 //   - An Action that is not one of the 28 Actions of OCPP 1.6:
 //     NotImplemented, "Requested Action is not known by receiver".
-//   - An Action of OCPP 1.6 that this package does not handle, such as an
-//     operation of another feature profile or one that the Central System
-//     initiates: NotSupported, "Requested Action is recognized but not
-//     supported by the receiver".
+//   - An Action of OCPP 1.6 that the Central System initiates: NotSupported,
+//     "Requested Action is recognized but not supported by the receiver".
 //   - A Payload that breaks a rule: the ErrorCode that ocpp16j names for the
 //     first fault, one of FormationViolation, OccurenceConstraintViolation,
 //     TypeConstraintViolation and PropertyConstraintViolation.

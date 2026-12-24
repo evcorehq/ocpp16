@@ -1,7 +1,8 @@
 // Package command is the Command API server of OCPP 1.6. [Server]
 // implements the CommandService of
-// [github.com/evcorehq/ocppapi/ocpp16/command]: one RPC per Core operation
-// that the Central System initiates (OCPP 1.6, chapter 5).
+// [github.com/evcorehq/ocppapi/ocpp16/command]: one RPC per operation that
+// the Central System initiates (OCPP 1.6, chapter 5), except those of the
+// Smart Charging profile.
 //
 // For each RPC the server builds the .req with its ocpp16messages
 // constructor, turns it into an OCPP-J Call with package outbound, and hands

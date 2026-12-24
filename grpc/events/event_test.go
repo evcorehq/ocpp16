@@ -15,6 +15,8 @@ import (
 	"github.com/evcorehq/ocpp16j"
 	"github.com/evcorehq/ocpp16messages/bootnotification"
 	"github.com/evcorehq/ocpp16messages/datatransfer"
+	"github.com/evcorehq/ocpp16messages/diagnosticsstatusnotification"
+	"github.com/evcorehq/ocpp16messages/firmwarestatusnotification"
 	"github.com/evcorehq/ocpp16messages/metervalues"
 	"github.com/evcorehq/ocpp16messages/starttransaction"
 	"github.com/evcorehq/ocpp16messages/statusnotification"
@@ -191,6 +193,36 @@ func reportCases(t *testing.T) []eventCase {
 	}
 }
 
+// progressCases holds the events of sections 4.4 and 4.5.
+func progressCases(t *testing.T) []eventCase {
+	t.Helper()
+
+	return []eventCase{
+		{
+			name: "diagnostics status",
+			event: chargepoint.DiagnosticsStatusReported{
+				Identity: identity,
+				Request: message[diagnosticsstatusnotification.Req](
+					t, `{"status":"UploadFailed"}`,
+				),
+			},
+			want: `{"diagnosticsStatusNotification":{
+				"status":"DIAGNOSTICS_STATUS_UPLOAD_FAILED"}}`,
+		},
+		{
+			name: "firmware status",
+			event: chargepoint.FirmwareStatusReported{
+				Identity: identity,
+				Request: message[firmwarestatusnotification.Req](
+					t, `{"status":"Installed"}`,
+				),
+			},
+			want: `{"firmwareStatusNotification":{
+				"status":"FIRMWARE_STATUS_INSTALLED"}}`,
+		},
+	}
+}
+
 func startCases(t *testing.T) []eventCase {
 	t.Helper()
 
@@ -303,7 +335,7 @@ func TestNewEvent(t *testing.T) {
 
 	for _, test := range slices.Concat(
 		connectionCases(), bootCases(t), reportCases(t),
-		startCases(t), stopCases(t),
+		progressCases(t), startCases(t), stopCases(t),
 	) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()

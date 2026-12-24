@@ -154,12 +154,15 @@ func connectorID() *int32 {
 	return new(int32(connector))
 }
 
-// operations lists each Core operation of chapter 5 with a request, the
+// operations lists each operation of chapter 5 with a request, the
 // .req it must send (chapter 6) and the station's .conf.
 func operations(ctx context.Context) map[string]operation {
 	all := availabilityOperations(ctx)
 	maps.Copy(all, dataOperations(ctx))
 	maps.Copy(all, transactionOperations(ctx))
+	maps.Copy(all, reservationOperations(ctx))
+	maps.Copy(all, localListOperations(ctx))
+	maps.Copy(all, maintenanceOperations(ctx))
 
 	return all
 }

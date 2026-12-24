@@ -6,36 +6,51 @@ import (
 	"fmt"
 
 	"github.com/evcorehq/ocpp16j"
+	"github.com/evcorehq/ocpp16messages/cancelreservation"
 	"github.com/evcorehq/ocpp16messages/changeavailability"
 	"github.com/evcorehq/ocpp16messages/changeconfiguration"
 	"github.com/evcorehq/ocpp16messages/clearcache"
 	"github.com/evcorehq/ocpp16messages/datatransfer"
 	"github.com/evcorehq/ocpp16messages/getconfiguration"
+	"github.com/evcorehq/ocpp16messages/getdiagnostics"
+	"github.com/evcorehq/ocpp16messages/getlocallistversion"
 	"github.com/evcorehq/ocpp16messages/remotestarttransaction"
 	"github.com/evcorehq/ocpp16messages/remotestoptransaction"
+	"github.com/evcorehq/ocpp16messages/reservenow"
 	"github.com/evcorehq/ocpp16messages/reset"
+	"github.com/evcorehq/ocpp16messages/sendlocallist"
+	"github.com/evcorehq/ocpp16messages/triggermessage"
 	"github.com/evcorehq/ocpp16messages/unlockconnector"
+	"github.com/evcorehq/ocpp16messages/updatefirmware"
 )
 
 // ErrUnsupportedAction is returned by [DecodeConf] for an Action that is not
-// one of the nine Core operations that the Central System initiates, and by
-// [NewCall] for a request type that has no Action here.
+// one of the operations of [Request], and by [NewCall] for a request type
+// that has no Action here.
 var ErrUnsupportedAction = errors.New(
-	"outbound: not a Core operation initiated by the Central System",
+	"outbound: not a supported operation of the Central System",
 )
 
-// Request is the request of a Core operation that the Central System
-// initiates (OCPP 1.6, chapter 5 and section 3.3).
+// Request is the request of an operation that the Central System initiates
+// (OCPP 1.6, chapter 5). The three operations of the Smart Charging profile
+// are not here yet.
 type Request interface {
-	changeavailability.Req |
+	cancelreservation.Req |
+		changeavailability.Req |
 		changeconfiguration.Req |
 		clearcache.Req |
 		datatransfer.Req |
 		getconfiguration.Req |
+		getdiagnostics.Req |
+		getlocallistversion.Req |
 		remotestarttransaction.Req |
 		remotestoptransaction.Req |
+		reservenow.Req |
 		reset.Req |
-		unlockconnector.Req
+		sendlocallist.Req |
+		triggermessage.Req |
+		unlockconnector.Req |
+		updatefirmware.Req
 }
 
 // NewCall returns the Call that sends request with the given UniqueId. The
@@ -98,7 +113,7 @@ func DecodeConf(action ocpp16j.Action, payload json.RawMessage) (any, error) {
 	return nil, fmt.Errorf("%w: %q", ErrUnsupportedAction, action.String())
 }
 
-// operation is one Core operation that the Central System initiates: its
+// operation is one operation that the Central System initiates: its
 // Action, a test for its request type, and the decoder of its confirmation.
 type operation struct {
 	action     ocpp16j.Action
@@ -106,10 +121,12 @@ type operation struct {
 	decodeConf func(payload json.RawMessage) (any, error)
 }
 
-// operations returns the nine Core operations that the Central System
-// initiates (OCPP 1.6, chapter 5 and section 3.3).
+// operations returns the operations of [Request] (OCPP 1.6, chapter 5).
 func operations() []operation {
 	return []operation{
+		op[cancelreservation.Req, cancelreservation.Conf](
+			ocpp16j.ActionCancelReservation,
+		),
 		op[changeavailability.Req, changeavailability.Conf](
 			ocpp16j.ActionChangeAvailability,
 		),
@@ -121,15 +138,29 @@ func operations() []operation {
 		op[getconfiguration.Req, getconfiguration.Conf](
 			ocpp16j.ActionGetConfiguration,
 		),
+		op[getdiagnostics.Req, getdiagnostics.Conf](
+			ocpp16j.ActionGetDiagnostics,
+		),
+		op[getlocallistversion.Req, getlocallistversion.Conf](
+			ocpp16j.ActionGetLocalListVersion,
+		),
 		op[remotestarttransaction.Req, remotestarttransaction.Conf](
 			ocpp16j.ActionRemoteStartTransaction,
 		),
 		op[remotestoptransaction.Req, remotestoptransaction.Conf](
 			ocpp16j.ActionRemoteStopTransaction,
 		),
+		op[reservenow.Req, reservenow.Conf](ocpp16j.ActionReserveNow),
 		op[reset.Req, reset.Conf](ocpp16j.ActionReset),
+		op[sendlocallist.Req, sendlocallist.Conf](ocpp16j.ActionSendLocalList),
+		op[triggermessage.Req, triggermessage.Conf](
+			ocpp16j.ActionTriggerMessage,
+		),
 		op[unlockconnector.Req, unlockconnector.Conf](
 			ocpp16j.ActionUnlockConnector,
+		),
+		op[updatefirmware.Req, updatefirmware.Conf](
+			ocpp16j.ActionUpdateFirmware,
 		),
 	}
 }

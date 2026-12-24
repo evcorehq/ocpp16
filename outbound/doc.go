@@ -1,11 +1,19 @@
-// Package outbound builds the CALLs of the Core operations that the Central
+// Package outbound builds the CALLs of the operations that the Central
 // System initiates, and reads the answers of the Charge Point.
 //
 // OCPP 1.6 chapter 5 lists the operations that the Central System
-// initiates. The Core profile (section 3.3, Table 2) holds nine of them:
-// ChangeAvailability, ChangeConfiguration, ClearCache, DataTransfer,
-// GetConfiguration, RemoteStartTransaction, RemoteStopTransaction, Reset and
-// UnlockConnector.
+// initiates. The package holds those of five feature profiles (section 3.3,
+// Table 2):
+//
+//   - Core: ChangeAvailability, ChangeConfiguration, ClearCache,
+//     DataTransfer, GetConfiguration, RemoteStartTransaction,
+//     RemoteStopTransaction, Reset and UnlockConnector.
+//   - Firmware Management: GetDiagnostics and UpdateFirmware.
+//   - Local Auth List Management: GetLocalListVersion and SendLocalList.
+//   - Reservation: CancelReservation and ReserveNow.
+//   - Remote Trigger: TriggerMessage.
+//
+// The Smart Charging profile is not here yet.
 //
 // The caller builds the request with its constructor in
 // github.com/evcorehq/ocpp16messages, and [NewCall] turns it into an OCPP-J

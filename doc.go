@@ -43,18 +43,19 @@
 //   - store: the repositories of the aggregates, a port.
 //   - decider: the Decider, the port through which the CSMS gives business
 //     answers.
-//   - outbound: the Calls of the Core operations that the Central System
+//   - outbound: the Calls of the operations that the Central System
 //     initiates (chapter 5), and the decoding of their answers.
-//   - dispatch: the answers to the Core operations that a Charge Point
-//     initiates (chapter 4), with the CallError of OCPP-J 1.6 and the
+//   - dispatch: the answers to the operations that a Charge Point initiates
+//     (chapter 4), with the CallError of OCPP-J 1.6 and the
 //     Decider fallback.
 //   - memstore: an in-memory store, for tests and embedders.
 //   - grpc/decider: the Decider client. It implements the decider port by
 //     calling the DeciderService of the CSMS over gRPC.
-//   - grpc/command: the Command server. It sends each Core command of the
+//   - grpc/command: the Command server. It sends each command of the
 //     CommandService to the Charge Point through a Caller.
-//   - grpc/events, grpc/data: the gRPC servers of the Events and Data APIs,
-//     empty until M1 fills them.
+//   - grpc/events: the Events server. It streams what the Charge Points
+//     reported.
+//   - grpc/data: the gRPC server of the Data API, empty until it is built.
 //
 // The module holds no SQL. The core of the evcore OCPP engine
 // (github.com/evcorehq/ocpp) owns the one data model that every OCPP

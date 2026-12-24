@@ -10,6 +10,8 @@ import (
 	"github.com/evcorehq/ocpp16/chargepoint"
 	"github.com/evcorehq/ocpp16/events"
 	"github.com/evcorehq/ocpp16messages/datatransfer"
+	"github.com/evcorehq/ocpp16messages/diagnosticsstatusnotification"
+	"github.com/evcorehq/ocpp16messages/firmwarestatusnotification"
 	"github.com/evcorehq/ocpp16messages/metervalues"
 	"github.com/evcorehq/ocpp16messages/statusnotification"
 	types "github.com/evcorehq/ocpp16types"
@@ -404,6 +406,37 @@ func TestDataTransferred(t *testing.T) {
 	if got := transferred.Request.Data(); got == nil || *got != data {
 		t.Errorf("Request.Data() = %v, want %q", got, data)
 	}
+}
+
+// Sections 4.4 and 4.5: the event carries the status that the Charge Point
+// reported.
+func TestStatusReportedEvents(t *testing.T) {
+	t.Parallel()
+
+	upload, err := diagnosticsstatusnotification.NewReq(
+		diagnosticsstatusnotification.ReqFields{
+			Status: types.DiagnosticsStatusUploaded,
+		},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	update, err := firmwarestatusnotification.NewReq(
+		firmwarestatusnotification.ReqFields{
+			Status: types.FirmwareStatusInstalled,
+		},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	checkOneEvent(t, []events.Event{chargepoint.DiagnosticsStatusReported{
+		Identity: identity, Request: upload,
+	}}, "ChargePointDiagnosticsStatusReported")
+	checkOneEvent(t, []events.Event{chargepoint.FirmwareStatusReported{
+		Identity: identity, Request: update,
+	}}, "ChargePointFirmwareStatusReported")
 }
 
 // Connectors names each connector once, in ascending order, whichever
