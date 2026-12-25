@@ -49,6 +49,8 @@ func chargePointEvent(event domain.Event) *pb.Event {
 		return connected(event)
 	case chargepoint.Disconnected:
 		return disconnected(event)
+	case chargepoint.CallRefused:
+		return callRefused(event)
 	case chargepoint.Booted:
 		return bootNotification(event)
 	case chargepoint.StatusReported:
@@ -101,6 +103,19 @@ func disconnected(event chargepoint.Disconnected) *pb.Event {
 	message.Body = &pb.Event_Disconnected{Disconnected: &pb.Disconnected{
 		Code:   uint32(event.Code),
 		Reason: event.Reason,
+	}}
+
+	return message
+}
+
+func callRefused(event chargepoint.CallRefused) *pb.Event {
+	message := newMessage(event.Identity)
+	message.Body = &pb.Event_CallRefused{CallRefused: &pb.CallRefused{
+		Action:           event.Action,
+		UniqueId:         event.UniqueId,
+		ErrorCode:        event.ErrorCode,
+		ErrorDescription: event.ErrorDescription,
+		Payload:          string(event.Payload),
 	}}
 
 	return message

@@ -6,7 +6,7 @@ require (
 	github.com/evcorehq/ocpp16j v1.1.1-0.20261225000056-aa6f7dc6751c
 	github.com/evcorehq/ocpp16messages v1.3.0
 	github.com/evcorehq/ocpp16types v1.2.0
-	github.com/evcorehq/ocppapi v0.0.0-20261225102024-658a1906b9e3
+	github.com/evcorehq/ocppapi v0.0.0-20261225215526-ea94d8588cc6
 	google.golang.org/grpc v1.86.0
 	google.golang.org/protobuf v1.36.12
 )

@@ -68,7 +68,8 @@ type eventCase struct {
 	want string
 }
 
-// connectionCases holds the events of OCPP-J 1.6, section 3.
+// connectionCases holds the events of OCPP-J 1.6: the connection (section 3)
+// and a refused Call (section 4.2.3).
 func connectionCases() []eventCase {
 	return []eventCase{
 		{
@@ -84,6 +85,17 @@ func connectionCases() []eventCase {
 				Identity: identity, Code: normalClosure, Reason: "bye",
 			},
 			want: `{"disconnected":{"code":1000,"reason":"bye"}}`,
+		},
+		{
+			name: "call refused",
+			event: chargepoint.CallRefused{
+				Identity: identity, Action: "Heartbeat", UniqueId: "7",
+				ErrorCode: "FormationViolation", ErrorDescription: "a: no",
+				Payload: json.RawMessage(`{"a": 1}`),
+			},
+			want: `{"callRefused":{"action":"Heartbeat","uniqueId":"7",
+				"errorCode":"FormationViolation","errorDescription":"a: no",
+				"payload":"{\"a\": 1}"}}`,
 		},
 	}
 }

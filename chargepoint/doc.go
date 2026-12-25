@@ -21,7 +21,8 @@
 // the response untouched to the Events API. The same goes for the progress
 // reports of sections 4.4 and 4.5: [DiagnosticsStatusReported] and
 // [FirmwareStatusReported].
-// [Connected] and [Disconnected] carry its WebSocket connection there.
+// [Connected] and [Disconnected] carry its WebSocket connection there, and
+// [CallRefused] a Call that got a CallError.
 //
 // Each change returns its domain events, which the store saves with the
 // aggregate (package store). The event names start with "ChargePoint".
