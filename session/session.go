@@ -2,6 +2,7 @@ package session
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -31,6 +32,15 @@ const (
 	wrapSession = "session: %w"
 	wrapLoad    = "session: load: %w"
 	wrapAction  = "session: %s: %w"
+	wrapEncode  = "session: encode: %w"
+	wrapSend    = "session: send: %w"
+)
+
+// The ErrorDescription and ErrorDetails of a CALLERROR that has none (OCPP-J
+// 1.6 section 4.2.3, Table 6).
+const (
+	noDescription = ""
+	noDetails     = "{}"
 )
 
 // Subprotocol is the WebSocket subprotocol of OCPP 1.6 over JSON (OCPP-J
@@ -45,12 +55,8 @@ var (
 	// time (OCPP-J 1.6 section 4.1.1).
 	ErrNoAnswer = errors.New("charge point did not answer in time")
 	// ErrMalformed reports a frame that is not a valid OCPP-J message. The
-	// Runner drops it.
-	//
-	// Proposal: OCPP-J 1.6 section 4.2.3 asks for a CALLERROR when the
-	// UniqueId can be read. Reading it from a frame that ocpp16j rejects
-	// needs an addition to ocpp16j; until then the frame gets no answer
-	// and the station's own timeout covers it.
+	// Runner drops it. When it is a CALL and its UniqueId can be read, the
+	// Charge Point gets a CALLERROR (OCPP-J 1.6 section 4.2.3).
 	ErrMalformed = errors.New("malformed OCPP-J frame")
 )
 
@@ -87,6 +93,18 @@ type HandleFunc func(
 	receivedAt time.Time,
 ) (ocpp16j.Message, error)
 
+// AnsweredFunc sees the CALLRESULT or CALLERROR that answers call, a CALL of
+// the Central System. The Runner runs it before it saves the session, so
+// what it stores is not lost when the process ends: the answer is delivered
+// again. So the same answer can come twice, and AnsweredFunc must accept
+// that. An error leaves the answer untaken.
+type AnsweredFunc func(
+	ctx context.Context,
+	identity chargepoint.Identity,
+	call ocppcore.PendingCall,
+	answer ocpp16j.Message,
+) error
+
 // LockFunc keeps the frames of the Charge Point from being handled until
 // unlock is called, so a CALL of the Central System never overtakes the
 // answer to a CALL of the Charge Point that is still being handled
@@ -107,6 +125,9 @@ type Config struct {
 	Sender Sender
 	// Handle answers the CALLs of the Charge Points.
 	Handle HandleFunc
+	// Answered sees each answer to a CALL of the Central System. Nil means
+	// that nothing but the caller of [Runner.Call] needs the answers.
+	Answered AnsweredFunc
 	// Lock holds a Charge Point across core instances while [Runner.Call]
 	// sends a CALL. Nil means no such lock, for one core instance. In
 	// either case the Runner orders the work of each Charge Point in its
@@ -217,8 +238,9 @@ func (r *Runner) Closed(ctx context.Context, conn Connection) error {
 // order.
 //
 // Frame returns an error that wraps [ErrMalformed] for a frame that is
-// not an OCPP-J message, and nil for one with an unknown MessageTypeId,
-// which OCPP-J 1.6 section 4.1.3 says to ignore.
+// not an OCPP-J message, after it answered a malformed CALL with a
+// CALLERROR, and nil for one with an unknown MessageTypeId, which OCPP-J
+// 1.6 section 4.1.3 says to ignore.
 func (r *Runner) Frame(
 	ctx context.Context,
 	conn Connection,
@@ -231,7 +253,10 @@ func (r *Runner) Frame(
 	case errors.Is(err, ocpp16j.ErrUnsupportedMessageType):
 		return nil
 	case err != nil:
-		return fmt.Errorf("%w: %w", ErrMalformed, err)
+		return errors.Join(
+			fmt.Errorf("%w: %w", ErrMalformed, err),
+			r.rejectMalformed(ctx, conn, err),
+		)
 	default:
 	}
 
@@ -294,6 +319,42 @@ func (r *Runner) Call(
 	}
 
 	return nil, errors.Join(err, r.cancel(ctx, identity, call.UniqueId()))
+}
+
+// rejectMalformed answers a CALL that ocpp16j rejected with parseErr with a
+// CALLERROR FormationViolation: "not conform the PDU structure for Action"
+// (OCPP-J 1.6 section 4.2.3). It sends nothing when the frame is not a CALL,
+// or when its UniqueId could not be read.
+func (r *Runner) rejectMalformed(
+	ctx context.Context,
+	conn Connection,
+	parseErr error,
+) error {
+	fault, ok := errors.AsType[*ocpp16j.ValidationError](parseErr)
+	if !ok || fault.MessageType != ocpp16j.MessageTypeCall ||
+		fault.UniqueId == nil {
+		return nil
+	}
+
+	reply, err := ocpp16j.NewCallError(
+		*fault.UniqueId, ocpp16j.ErrorCodeFormationViolation,
+		noDescription, json.RawMessage(noDetails),
+	)
+	if err != nil {
+		return fmt.Errorf(wrapSession, err)
+	}
+
+	frame, err := reply.MarshalJSON()
+	if err != nil {
+		return fmt.Errorf(wrapEncode, err)
+	}
+
+	err = r.config.Sender.Send(ctx, conn, frame)
+	if err != nil {
+		return fmt.Errorf(wrapSend, err)
+	}
+
+	return nil
 }
 
 // cancel takes a CALL that nobody waits for out of the outbox. It changes
@@ -367,7 +428,7 @@ func (r *Runner) enqueue(
 
 		frame, err := call.MarshalJSON()
 		if err != nil {
-			return fmt.Errorf("session: encode: %w", err)
+			return fmt.Errorf(wrapEncode, err)
 		}
 
 		current, err = r.expire(current).Enqueue(
@@ -431,7 +492,7 @@ func (r *Runner) receive(
 
 	frame, err := reply.MarshalJSON()
 	if err != nil {
-		return errors.Join(handleErr, fmt.Errorf("session: encode: %w", err))
+		return errors.Join(handleErr, fmt.Errorf(wrapEncode, err))
 	}
 
 	current, _, err = current.Answer(call.UniqueId().String(), string(frame))
@@ -467,11 +528,37 @@ func (r *Runner) resolve(
 		return fmt.Errorf(wrapSession, err)
 	}
 
+	err = r.answered(ctx, conn, call, msg)
+	if err != nil {
+		return err
+	}
+
 	err = r.saveAndFlush(ctx, current)
 	r.deliver(waitKey{identity: key(conn.Identity), messageId: call.MessageId},
 		answer{message: msg, err: nil})
 
 	return err
+}
+
+// answered shows the answer to call to the AnsweredFunc, if there is one.
+func (r *Runner) answered(
+	ctx context.Context,
+	conn Connection,
+	call ocppcore.PendingCall,
+	msg ocpp16j.Message,
+) error {
+	if r.config.Answered == nil {
+		return nil
+	}
+
+	err := r.config.Answered(
+		ctx, chargepoint.Identity(conn.Identity), call, msg,
+	)
+	if err != nil {
+		return fmt.Errorf("session: answered: %w", err)
+	}
+
+	return nil
 }
 
 // session returns the session of conn. When the store has none, for
@@ -573,7 +660,7 @@ func (r *Runner) send(
 	for index, out := range frames {
 		err := r.config.Sender.Send(ctx, conn, []byte(out.Frame))
 		if err != nil {
-			return frames[:index], fmt.Errorf("session: send: %w", err)
+			return frames[:index], fmt.Errorf(wrapSend, err)
 		}
 	}
 

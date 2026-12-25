@@ -50,9 +50,11 @@ const (
 
 // Texts of the test failures.
 const (
-	openFailed = "Open: %v"
-	wantBroken = "Frame: %v, want errBroken"
-	wantResult = "sent %v, want the CALLRESULT"
+	openFailed    = "Open: %v"
+	wantMalformed = "Frame: %v, want ErrMalformed"
+	wantNothing   = "sent %v, want nothing"
+	wantBroken    = "Frame: %v, want errBroken"
+	wantResult    = "sent %v, want the CALLRESULT"
 )
 
 var errBroken = errors.New("broken")
@@ -137,12 +139,13 @@ func newFixture(t *testing.T, timeout time.Duration) fixture {
 	sent := &sentFrames{frames: nil, err: nil, mu: sync.Mutex{}}
 
 	runner := New(Config{
-		Store:   new(ocppcore.MemoryStore),
-		Sender:  sent,
-		Handle:  answerHeartbeat(handled, nil),
-		Lock:    nil,
-		Timeout: timeout,
-		Now:     nil,
+		Store:    new(ocppcore.MemoryStore),
+		Sender:   sent,
+		Handle:   answerHeartbeat(handled, nil),
+		Answered: nil,
+		Lock:     nil,
+		Timeout:  timeout,
+		Now:      nil,
 	})
 
 	err := runner.Open(context.Background(), conn(firstConn))
@@ -275,11 +278,130 @@ func TestFrame_NotACall(t *testing.T) {
 	err := fix.runner.Frame(context.Background(), conn(firstConn),
 		[]byte(`not json`), time.Now())
 	if !errors.Is(err, ErrMalformed) {
-		t.Errorf("Frame: %v, want ErrMalformed", err)
+		t.Errorf(wantMalformed, err)
 	}
 
 	if len(fix.sent.all()) != noFrames {
-		t.Errorf("sent %v, want nothing", fix.sent.all())
+		t.Errorf(wantNothing, fix.sent.all())
+	}
+}
+
+// OCPP-J 1.6 section 4.2.3: a CALL that breaks the message format, but
+// whose UniqueId can be read, gets a CALLERROR with the same UniqueId.
+func TestFrame_MalformedCall(t *testing.T) {
+	t.Parallel()
+
+	fix := newFixture(t, longWait)
+
+	err := fix.runner.Frame(context.Background(), conn(firstConn),
+		[]byte(`[2,"19223201","Heartbeat"]`), time.Now())
+	if !errors.Is(err, ErrMalformed) {
+		t.Errorf(wantMalformed, err)
+	}
+
+	want := []string{`[4,"19223201","FormationViolation","",{}]`}
+	if got := fix.sent.all(); !slices.Equal(got, want) {
+		t.Errorf("sent %v, want %v", got, want)
+	}
+}
+
+// OCPP-J 1.6 section 4.2.3: a CALLERROR answers a CALL only.
+func TestFrame_MalformedResult(t *testing.T) {
+	t.Parallel()
+
+	fix := newFixture(t, longWait)
+
+	err := fix.runner.Frame(context.Background(), conn(firstConn),
+		[]byte(`[3,"19223201"]`), time.Now())
+	if !errors.Is(err, ErrMalformed) {
+		t.Errorf(wantMalformed, err)
+	}
+
+	if len(fix.sent.all()) != noFrames {
+		t.Errorf(wantNothing, fix.sent.all())
+	}
+}
+
+// A CALLERROR that cannot be sent is reported with the malformed frame.
+func TestFrame_MalformedCallSendFails(t *testing.T) {
+	t.Parallel()
+
+	fix := newFixture(t, longWait)
+	fix.sent.failSend(errBroken)
+
+	err := fix.runner.Frame(context.Background(), conn(firstConn),
+		[]byte(`[2,"19223201","Heartbeat"]`), time.Now())
+	if !errors.Is(err, ErrMalformed) || !errors.Is(err, errBroken) {
+		t.Errorf("Frame: %v, want ErrMalformed and errBroken", err)
+	}
+}
+
+// The Answered hook sees each answer to a CALL of the Central System once,
+// before the caller gets it.
+func TestCall_AnsweredHook(t *testing.T) {
+	t.Parallel()
+
+	fix := newFixture(t, longWait)
+
+	var seen []string
+
+	fix.runner.config.Answered = func(
+		_ context.Context,
+		station chargepoint.Identity,
+		call ocppcore.PendingCall,
+		message ocpp16j.Message,
+	) error {
+		seen = append(seen, string(station), call.Action,
+			message.UniqueId().String())
+
+		return nil
+	}
+
+	result := fix.callAsync(
+		newCall(t, resetId, ocpp16j.ActionReset, resetPayload),
+	)
+	fix.sent.waitFor(t, oneFrame)
+	fix.frame(t, resetResult)
+	fix.frame(t, resetResult)
+
+	<-result
+
+	if want := []string{identity, "Reset", resetId}; !slices.Equal(seen, want) {
+		t.Errorf("Answered saw %v, want %v", seen, want)
+	}
+}
+
+// When the Answered hook fails, the answer is not taken, so its next
+// delivery is handled again.
+func TestCall_AnsweredHookFails(t *testing.T) {
+	t.Parallel()
+
+	fix := newFixture(t, longWait)
+	hookErr := errBroken
+	fix.runner.config.Answered = func(
+		context.Context, chargepoint.Identity, ocppcore.PendingCall,
+		ocpp16j.Message,
+	) error {
+		return hookErr
+	}
+
+	result := fix.callAsync(
+		newCall(t, resetId, ocpp16j.ActionReset, resetPayload),
+	)
+	fix.sent.waitFor(t, oneFrame)
+
+	err := fix.runner.Frame(context.Background(), conn(firstConn),
+		[]byte(resetResult), time.Now())
+	if !errors.Is(err, errBroken) {
+		t.Errorf(wantBroken, err)
+	}
+
+	hookErr = nil
+
+	fix.frame(t, resetResult)
+
+	if got := <-result; got.err != nil {
+		t.Errorf("Call: %v", got.err)
 	}
 }
 
@@ -545,9 +667,10 @@ func TestFrame_HandleWithoutReply(t *testing.T) {
 		) (ocpp16j.Message, error) {
 			return nil, errBroken
 		},
-		Lock:    nil,
-		Timeout: longWait,
-		Now:     nil,
+		Answered: nil,
+		Lock:     nil,
+		Timeout:  longWait,
+		Now:      nil,
 	})
 
 	err := runner.Frame(
@@ -559,7 +682,7 @@ func TestFrame_HandleWithoutReply(t *testing.T) {
 	}
 
 	if len(sent.all()) != noFrames {
-		t.Errorf("sent %v, want nothing", sent.all())
+		t.Errorf(wantNothing, sent.all())
 	}
 }
 
