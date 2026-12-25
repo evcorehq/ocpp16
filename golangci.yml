@@ -82,7 +82,17 @@ linters:
         - google.golang.org/grpc/internal/status
     depguard:
       rules:
+        # A whole CSMS needs a WebSocket. Only the example has one.
+        examples:
+          files:
+            - "**/examples/**"
+          allow:
+            - $gostd
+            - github.com/coder/websocket
+            - github.com/evcorehq
         main:
+          files:
+            - "!**/examples/**"
           # Standard library first. A module from outside the standard
           # library comes in only when the plan lists it, and the README
           # names it with its reason.

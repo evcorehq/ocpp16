@@ -21,6 +21,8 @@ require (
 )
 
 require (
+	github.com/coder/websocket v1.8.17
 	github.com/evcorehq/ocppcore v0.0.0-20261224225926-7d7d6c919c06
+	github.com/evcorehq/ocppj-ws v0.0.0-20261221175210-b0384b482368
 	github.com/evcorehq/ocppsecurity v0.0.0-20261225000458-42d22c080e01
 )

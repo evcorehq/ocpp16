@@ -1,3 +1,5 @@
+github.com/coder/websocket v1.8.17 h1:nA5x7JVYEZI8GU0EG97skw9fhLA7pmsODOSM8En1JdU=
+github.com/coder/websocket v1.8.17/go.mod h1:slZlZ2RCpBuY7SoXP2ua+STdhFHqyi8S9HbNrP06H18=
 github.com/evcorehq/ocpp16j v1.1.1-0.20261225000056-aa6f7dc6751c h1:eMxWeSWdPln0KC+vbVSrmlbkyf0QfobIoesn36QuHY8=
 github.com/evcorehq/ocpp16j v1.1.1-0.20261225000056-aa6f7dc6751c/go.mod h1:2Q+sM8CyQFWOdsxwGqp/h/AkBg+b5wNOzXDHByhdPnY=
 github.com/evcorehq/ocpp16messages v1.3.0 h1:K+hdKToe30+EAZrEU2YOStqet4NMnd1UJXtPgWtHfLk=
@@ -8,6 +10,8 @@ github.com/evcorehq/ocppapi v0.0.0-20261225220150-43449517d80d h1:6L7B6Bb3K1UAUr
 github.com/evcorehq/ocppapi v0.0.0-20261225220150-43449517d80d/go.mod h1:1chYwCc2Oi8VC7BRUBVit8Ic9rXG/20mwqNSIqnuav0=
 github.com/evcorehq/ocppcore v0.0.0-20261224225926-7d7d6c919c06 h1:6Zkff3NCxFyzp22Vovc59ycP92vgka3gkSM1nTzVbtA=
 github.com/evcorehq/ocppcore v0.0.0-20261224225926-7d7d6c919c06/go.mod h1:u4dOLmKhEthhuPVlxPZ60ML0gP6vqQWVrwnb4o0cBNM=
+github.com/evcorehq/ocppj-ws v0.0.0-20261221175210-b0384b482368 h1:98bTAgL0JnDpNZDRrx+WWqX3pjVEy0nLgubybpHiC1M=
+github.com/evcorehq/ocppj-ws v0.0.0-20261221175210-b0384b482368/go.mod h1:IkOvyNMAuxxM7/OcY1s1NCPFQsibt8BneOwKS9KXS+Q=
 github.com/evcorehq/ocppsecurity v0.0.0-20261225000458-42d22c080e01 h1:8ydKWXB5jIo9d1JCONYcS+iZa+DUT2RXTmnvPldMw2w=
 github.com/evcorehq/ocppsecurity v0.0.0-20261225000458-42d22c080e01/go.mod h1:vDHeRpxtd9GnXCh5Gwg6jg/h3lEjjpABclztB3JcPLg=
 github.com/golang/protobuf v1.5.4 h1:i7eJL8qZTpSEXOPTxNKhASYpMn+8e5Q6AdndVa1dWek=
