@@ -71,7 +71,7 @@ go get github.com/evcorehq/ocpp16
 
 | Package | What it holds |
 | --- | --- |
-| [`chargepoint`](chargepoint) | The Charge Point aggregate (Proposal): identity, registration status, last BootNotification, last status of each connector, newest meter value of each connector outside a transaction, and the DataTransfer, diagnostics and firmware events |
+| [`chargepoint`](chargepoint) | The Charge Point aggregate (Proposal): identity, registration status, last BootNotification, last status of each connector, newest meter value of each connector outside a transaction, and the DataTransfer, diagnostics and firmware events, and those of the Security Whitepaper |
 | [`transaction`](transaction) | The transaction aggregate (Proposal): StartTransaction.req and .conf, the meter values of the transaction, StopTransaction.req; `Value` reads a sampled value as a decimal |
 | [`events`](events) | The event type, and the record of a saved event with its time of receipt |
 | [`store`](store) | The repositories of the aggregates, and the transactionId sequence, a port |
@@ -83,6 +83,7 @@ go get github.com/evcorehq/ocpp16
 | [`grpc/command`](grpc/command) | The Command server: serves the CommandService (gRPC), sends each command to the Charge Point through a `Caller` and returns its answer as typed data |
 | [`grpc/events`](grpc/events) | The Events server: serves the EventsService (gRPC), a stream of what the Charge Points reported, from the `Log` port on the outbox of the store; `NewEvent` gives the proto form of a domain event |
 | [`grpc/data`](grpc/data) | The gRPC server of the Data API, empty until it is built |
+| [`credentials`](credentials) | The changes of the password and of the security profile over OCPP: a `Caller` stores each change before it sends it, and `Answered` ends it with the answer; the `Store` port keeps them |
 | [`session`](session) | The OCPP-J session of each Charge Point connection: answers to CALLs, one CALL of the Central System in flight, duplicates and timeouts, on the ocppcore session store |
 
 The domain packages (`chargepoint`, `transaction`, `events`) import only the
@@ -130,10 +131,11 @@ The standard library comes first. This module uses only these modules:
 | --- | --- |
 | [`github.com/evcorehq/ocpp16types`](https://github.com/evcorehq/ocpp16types) v1.2.0 | The types of chapter 7 |
 | [`github.com/evcorehq/ocpp16messages`](https://github.com/evcorehq/ocpp16messages) v1.3.0 | The messages of chapter 6 |
-| [`github.com/evcorehq/ocpp16j`](https://github.com/evcorehq/ocpp16j) v1.1.0 | OCPP-J 1.6: the Call, CallResult and CallError of each message, and the strict check of each payload |
+| [`github.com/evcorehq/ocpp16j`](https://github.com/evcorehq/ocpp16j) aa6f7dc | OCPP-J 1.6: the Call, CallResult and CallError of each message, and the strict check of each payload |
 | [`github.com/evcorehq/ocppapi`](https://github.com/evcorehq/ocppapi) | The protos of the Command, Events and Decider APIs, for the adapters under `grpc/` (ADR 0014) |
 | [`google.golang.org/grpc`](https://pkg.go.dev/google.golang.org/grpc), [`google.golang.org/protobuf`](https://pkg.go.dev/google.golang.org/protobuf) | gRPC and protobuf for those adapters (plan decision D5). The domain packages never import them |
 | [`github.com/evcorehq/ocppcore`](https://github.com/evcorehq/ocppcore) | The session mechanics of OCPP-J that every version shares: pending CALLs, the outbox, duplicates and timeouts (package `session`) |
+| [`github.com/evcorehq/ocppsecurity`](https://github.com/evcorehq/ocppsecurity) | The security profiles and the password hash (package `credentials`) |
 
 ## Tests
 
