@@ -44,25 +44,7 @@ func (s *Server) ExtendedTriggerMessage(
 	ctx context.Context,
 	req *pb.ExtendedTriggerMessageRequest,
 ) (*pb.ExtendedTriggerMessageResponse, error) {
-	message, err := pbconv.SpecValue(
-		requestedMessageField, req.GetRequestedMessage(),
-		extendedMessageTriggers(),
-	)
-	if err != nil {
-		return nil, invalidArgument(err)
-	}
-
-	connector, err := pbconv.OptionalInteger(connectorIDField, req.ConnectorId)
-	if err != nil {
-		return nil, invalidArgument(err)
-	}
-
-	request, err := extendedtriggermessage.NewReq(
-		extendedtriggermessage.ReqFields{
-			RequestedMessage: message,
-			ConnectorId:      connector,
-		},
-	)
+	request, err := extendedTriggerMessageRequest(req)
 	if err != nil {
 		return nil, invalidArgument(err)
 	}
@@ -79,4 +61,28 @@ func (s *Server) ExtendedTriggerMessage(
 			conf.Status(), extendedTriggerStatuses(),
 		),
 	}, nil
+}
+
+// extendedTriggerMessageRequest builds ExtendedTriggerMessage.req (OCPP 1.6
+// Security Whitepaper, section 5.5) from its proto request.
+func extendedTriggerMessageRequest(
+	req *pb.ExtendedTriggerMessageRequest,
+) (extendedtriggermessage.Req, error) {
+	message, err := pbconv.SpecValue(
+		requestedMessageField, req.GetRequestedMessage(),
+		extendedMessageTriggers(),
+	)
+	if err != nil {
+		return extendedtriggermessage.Req{}, err
+	}
+
+	connector, err := pbconv.OptionalInteger(connectorIDField, req.ConnectorId)
+	if err != nil {
+		return extendedtriggermessage.Req{}, err
+	}
+
+	return extendedtriggermessage.NewReq(extendedtriggermessage.ReqFields{
+		RequestedMessage: message,
+		ConnectorId:      connector,
+	})
 }

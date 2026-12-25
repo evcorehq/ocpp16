@@ -23,6 +23,9 @@ import (
 // idTagInfoField is the name of the idTagInfo field in errors.
 const idTagInfoField = "idTagInfo"
 
+// statusField is the name of the status field in errors.
+const statusField = "status"
+
 // ErrInvalidAnswer is returned when the CSMS answers, but the answer breaks
 // a rule of the spec, for example a RegistrationStatus that is not a spec
 // value. The engine treats it as no answer and sends the fallback.
@@ -221,7 +224,7 @@ func (c *Client) DataTransfer(
 		return datatransfer.Conf{}, failed(operation, err)
 	}
 
-	status, err := pbconv.DataTransferStatus("status", answer.GetStatus())
+	status, err := pbconv.DataTransferStatus(statusField, answer.GetStatus())
 	if err != nil {
 		return datatransfer.Conf{}, invalid(operation, err)
 	}
@@ -256,7 +259,7 @@ func (c *Client) SignCertificate(
 	}
 
 	status, err := pbconv.SpecValue(
-		"status", answer.GetStatus(), genericStatuses(),
+		statusField, answer.GetStatus(), genericStatuses(),
 	)
 	if err != nil {
 		return signcertificate.Conf{}, invalid(operation, err)
@@ -287,7 +290,7 @@ func bootNotificationConf(
 	answer *pb.BootNotificationResponse,
 	now time.Time,
 ) (bootnotification.Conf, error) {
-	status, err := pbconv.RegistrationStatus("status", answer.GetStatus())
+	status, err := pbconv.RegistrationStatus(statusField, answer.GetStatus())
 	if err != nil {
 		return bootnotification.Conf{}, fmt.Errorf("answer: %w", err)
 	}
