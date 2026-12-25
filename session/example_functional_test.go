@@ -47,9 +47,10 @@ func ExampleRunner_Frame() {
 				json.RawMessage(payload),
 			)
 		},
-		Lock:    nil,
-		Timeout: ocppcore.ResponseTimeout,
-		Now:     nil,
+		Answered: nil,
+		Lock:     nil,
+		Timeout:  ocppcore.ResponseTimeout,
+		Now:      nil,
 	})
 
 	ctx := context.Background()
