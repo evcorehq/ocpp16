@@ -82,7 +82,7 @@ go get github.com/evcorehq/ocpp16
 | [`grpc/decider`](grpc/decider) | The Decider client: implements the `decider` port over the DeciderService of the CSMS (gRPC) |
 | [`grpc/command`](grpc/command) | The Command server: serves the CommandService (gRPC), sends each command to the Charge Point through a `Caller` and returns its answer as typed data |
 | [`grpc/events`](grpc/events) | The Events server: serves the EventsService (gRPC), a stream of what the Charge Points reported, from the `Log` port on the outbox of the store; `NewEvent` gives the proto form of a domain event |
-| [`grpc/data`](grpc/data) | The gRPC server of the Data API, empty until it is built |
+| [`grpc/data`](grpc/data) | The Data server: serves the DataService (gRPC), the last boot, the last status and meter value of each connector, and the transactions, from the `Reader` port |
 | [`credentials`](credentials) | The changes of the password and of the security profile over OCPP: a `Caller` stores each change before it sends it, and `Answered` ends it with the answer; the `Store` port keeps them |
 | [`session`](session) | The OCPP-J session of each Charge Point connection: answers to CALLs, one CALL of the Central System in flight, duplicates and timeouts, on the ocppcore session store |
 

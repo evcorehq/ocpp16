@@ -43,6 +43,9 @@ with the section names of Conventional Changelog. The project follows
 
 ### Features
 
+- `grpc/data`: the server of the Data API: GetChargePoint, GetTransaction
+  and ListTransactions, from the new `Reader` port. `memstore` implements
+  it with the new method `Transactions`.
 - The messages of the OCPP 1.6 Security Whitepaper for security profiles 1
   and 2. Packages `outbound` and `grpc/command`: DeleteCertificate,
   GetInstalledCertificateIds, GetLog, InstallCertificate and

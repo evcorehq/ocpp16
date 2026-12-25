@@ -23,8 +23,8 @@ const (
 	identity      chargepoint.Identity = "CP001"
 	connectorId   int                  = 1
 	meterStart    int                  = 0
-	transactionId int                  = 7
-	otherId       int                  = 8
+	transactionId                      = 7
+	otherId                            = 8
 )
 
 type namedEvent string
@@ -357,4 +357,58 @@ func uniqueIDs(t *testing.T, ids <-chan int32) int {
 	}
 
 	return len(seen)
+}
+
+// pageOf returns the ids of a page of one transaction.
+func pageOf(
+	t *testing.T, memory *memstore.Store, before *types.Integer,
+) []int32 {
+	t.Helper()
+
+	const oneTransaction = 1
+
+	page, err := memory.Transactions(
+		t.Context(), identity, before, oneTransaction,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ids := make([]int32, len(page))
+	for index, found := range page {
+		ids[index] = found.TransactionId().Value()
+	}
+
+	return ids
+}
+
+// The highest transactionId comes first, and a page starts below the last
+// one of the page before.
+func TestTransactions(t *testing.T) {
+	t.Parallel()
+
+	memory := memstore.New()
+	lower, higher := integer(t, transactionId), integer(t, otherId)
+
+	err := errors.Join(
+		memory.SaveTransaction(t.Context(), started(t, transactionId)),
+		memory.SaveTransaction(t.Context(), started(t, otherId)),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, test := range []struct {
+		before *types.Integer
+		want   []int32
+	}{
+		{before: nil, want: []int32{otherId}},
+		{before: &higher, want: []int32{transactionId}},
+		{before: &lower, want: []int32{}},
+	} {
+		got := pageOf(t, memory, test.before)
+		if !slices.Equal(got, test.want) {
+			t.Errorf("before %v: %v, want %v", test.before, got, test.want)
+		}
+	}
 }
