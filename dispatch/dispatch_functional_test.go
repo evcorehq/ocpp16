@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -490,6 +491,27 @@ func TestHandleCall_StoreFault(t *testing.T) {
 	isInternalError(t, answer)
 }
 
+// checkRefused compares the one event of the store with want. The
+// ErrorDescription of want is a part of that of the event.
+func checkRefused(
+	t *testing.T, store *memstore.Store, want chargepoint.CallRefused,
+) {
+	t.Helper()
+	checkEvents(t, store, want.EventName())
+
+	event := store.Events()[0].Event //nolint:revive // the first event
+
+	got, ok := event.(chargepoint.CallRefused)
+	if !ok || !strings.Contains(got.ErrorDescription, want.ErrorDescription) {
+		t.Errorf("event %+v, want %+v", event, want)
+	}
+
+	want.ErrorDescription = got.ErrorDescription
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("event %+v, want %+v", got, want)
+	}
+}
+
 // A refused Call leaves an event with the Payload as the Charge Point sent it,
 // so a StopTransaction.req that the Charge Point discards is not lost (OCPP
 // 1.6, section 3.7.1; OCPP-J 1.6 errata v1.0, item 3.1).
@@ -531,17 +553,12 @@ func TestHandleCall_CallRefused(t *testing.T) {
 				t.Errorf("answer %s, %v; want %s", answer, err, test.code)
 			}
 
-			checkEvents(t, store, "ChargePointCallRefused")
-
-			got, ok := store.Events()[0].Event.(chargepoint.CallRefused)
-			if !ok || got.Identity != chargePointId ||
-				got.Action != test.action.String() ||
-				got.ErrorCode != test.code.String() ||
-				!strings.Contains(got.ErrorDescription, test.fault) ||
-				!strings.Contains(answer, got.UniqueId) ||
-				string(got.Payload) != test.payload {
-				t.Errorf("event %+v", got)
-			}
+			checkRefused(t, store, chargepoint.CallRefused{
+				Identity: chargePointId, Action: test.action.String(),
+				UniqueId: callId, ErrorCode: test.code.String(),
+				ErrorDescription: test.fault,
+				Payload:          json.RawMessage(test.payload),
+			})
 		})
 	}
 }
