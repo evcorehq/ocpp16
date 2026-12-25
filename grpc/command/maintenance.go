@@ -38,7 +38,7 @@ func (s *Server) TriggerMessage(
 	req *pb.TriggerMessageRequest,
 ) (*pb.TriggerMessageResponse, error) {
 	message, err := pbconv.SpecValue(
-		"requestedMessage", req.GetRequestedMessage(), messageTriggers(),
+		requestedMessageField, req.GetRequestedMessage(), messageTriggers(),
 	)
 	if err != nil {
 		return nil, invalidArgument(err)

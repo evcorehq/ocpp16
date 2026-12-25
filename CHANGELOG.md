@@ -18,10 +18,10 @@ with the section names of Conventional Changelog. The project follows
   `memstore.Store.Events` returns them. The Events API needs that time.
 - Remove `events.Publisher`: nothing used it. Events leave the engine
   through the outbox of the store, and `grpc/events` reads them there.
-- The `decider.Decider` port has three new methods: `StartTransaction` and
-  `StopTransaction` give the idTagInfo of a transaction message, and
-  `DataTransfer` answers a DataTransfer.req of the Charge Point. A Decider
-  must add them.
+- The `decider.Decider` port has four new methods: `StartTransaction` and
+  `StopTransaction` give the idTagInfo of a transaction message,
+  `DataTransfer` answers a DataTransfer.req of the Charge Point, and
+  `SignCertificate` answers a SignCertificate.req. A Decider must add them.
 - `chargepoint.ChargePoint.Boot` takes the BootNotification.conf instead
   of the registration status, and `Booted.Response` replaces
   `Booted.Status`: the event carries the interval and currentTime too.
@@ -43,6 +43,11 @@ with the section names of Conventional Changelog. The project follows
 
 ### Features
 
+- Certificate renewal (OCPP 1.6 Security Whitepaper, use cases A02 and A03).
+  Packages `outbound` and `grpc/command`: CertificateSigned and
+  ExtendedTriggerMessage. Package `dispatch` answers SignCertificate with the
+  status of the `Decider`, and Rejected without an answer (A02.FR.12). The
+  engine signs nothing.
 - Packages `outbound` and `grpc/command`: ClearChargingProfile,
   GetCompositeSchedule and SetChargingProfile. Every operation of chapter 5
   is there. The Command server refuses a charging profile that its purpose

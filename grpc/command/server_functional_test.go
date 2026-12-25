@@ -170,6 +170,7 @@ func operations(ctx context.Context) map[string]operation {
 	maps.Copy(all, clearOperations(ctx))
 	maps.Copy(all, compositeOperations(ctx))
 	maps.Copy(all, certificateOperations(ctx))
+	maps.Copy(all, renewalOperations(ctx))
 	maps.Copy(all, signedOperations(ctx))
 
 	return all

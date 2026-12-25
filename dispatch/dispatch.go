@@ -131,6 +131,7 @@ func handlers() map[ocpp16j.Action]handler {
 		ocpp16j.ActionDataTransfer:       handleDataTransfer,
 		ocpp16j.ActionHeartbeat:          handleHeartbeat,
 		ocpp16j.ActionMeterValues:        handleMeterValues,
+		ocpp16j.ActionSignCertificate:    handleSignCertificate,
 		ocpp16j.ActionStartTransaction:   handleStartTransaction,
 		ocpp16j.ActionStatusNotification: handleStatusNotification,
 		ocpp16j.ActionStopTransaction:    handleStopTransaction,

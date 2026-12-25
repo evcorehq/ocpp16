@@ -14,6 +14,7 @@ import (
 	"github.com/evcorehq/ocpp16messages/authorize"
 	"github.com/evcorehq/ocpp16messages/bootnotification"
 	"github.com/evcorehq/ocpp16messages/datatransfer"
+	"github.com/evcorehq/ocpp16messages/signcertificate"
 	"github.com/evcorehq/ocpp16messages/starttransaction"
 	"github.com/evcorehq/ocpp16messages/stoptransaction"
 	types "github.com/evcorehq/ocpp16types"
@@ -76,6 +77,7 @@ type csms struct {
 	start    *pb.StartTransactionResponse
 	stop     *pb.StopTransactionResponse
 	transfer *pb.DataTransferResponse
+	sign     *pb.SignCertificateResponse
 	block    bool
 	last     proto.Message
 }
@@ -131,6 +133,15 @@ func (s *csms) DataTransfer(
 	return s.transfer, nil
 }
 
+func (s *csms) SignCertificate(
+	_ context.Context,
+	request *pb.SignCertificateRequest,
+) (*pb.SignCertificateResponse, error) {
+	s.last = request
+
+	return s.sign, nil
+}
+
 // newCSMS returns a fake CSMS with no answers set.
 func newCSMS() *csms {
 	return &csms{
@@ -140,6 +151,7 @@ func newCSMS() *csms {
 		start:                             nil,
 		stop:                              nil,
 		transfer:                          nil,
+		sign:                              nil,
 		block:                             false,
 		last:                              nil,
 	}
@@ -552,5 +564,45 @@ func TestClient_DataTransfer(t *testing.T) {
 	if !ok || got.GetVendorId() != "com.example" || got.GetData() != data ||
 		got.MessageId != nil {
 		t.Errorf(badRequest, fake.last)
+	}
+}
+
+// SignCertificate passes the csr through untouched and brings the status
+// back (OCPP 1.6 Security Whitepaper, sections 5.17 and 5.18). A status that
+// is no spec value is no answer.
+func TestClient_SignCertificate(t *testing.T) {
+	t.Parallel()
+
+	const csr = "-----BEGIN CERTIFICATE REQUEST-----"
+
+	request := ok(signcertificate.NewReq(
+		signcertificate.ReqFields{Csr: csr},
+	)).get(t)
+
+	fake := newCSMS()
+	fake.sign = &pb.SignCertificateResponse{
+		Status: pb.GenericStatusEnumType_GENERIC_STATUS_ENUM_TYPE_REJECTED,
+	}
+
+	conf := ok(
+		dial(t, fake).SignCertificate(t.Context(), station, request),
+	).get(t)
+	if conf.Status() != types.GenericStatusEnumTypeRejected {
+		t.Errorf("status = %v, want Rejected", conf.Status())
+	}
+
+	got, isSign := fake.last.(*pb.SignCertificateRequest)
+	if !isSign || got.GetStationId() != station || got.GetCsr() != csr {
+		t.Errorf(badRequest, fake.last)
+	}
+
+	fake = newCSMS()
+	fake.sign = &pb.SignCertificateResponse{
+		Status: pb.GenericStatusEnumType_GENERIC_STATUS_ENUM_TYPE_UNSPECIFIED,
+	}
+
+	_, err := dial(t, fake).SignCertificate(t.Context(), station, request)
+	if !errors.Is(err, decider.ErrInvalidAnswer) {
+		t.Errorf("error = %v, want ErrInvalidAnswer", err)
 	}
 }

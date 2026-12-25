@@ -14,6 +14,8 @@ import (
 const (
 	// requestID is the requestId of a log upload or a firmware update.
 	requestID = 5
+	// noConnector is a connectorId that names the whole Charge Point.
+	noConnector = 0
 	// certificate stands in for a certificate in PEM.
 	certificate = "PEM"
 	// signature is the Base64 signature of a firmware.
@@ -47,6 +49,14 @@ const (
 		LogStatusEnumType_LOG_STATUS_ENUM_TYPE_ACCEPTED_CANCELED
 	failed = pb.
 		CertificateStatusEnumType_CERTIFICATE_STATUS_ENUM_TYPE_FAILED
+	badCertificate = pb.
+			CertificateSignedStatusEnumType_CERTIFICATE_SIGNED_STATUS_ENUM_TYPE_REJECTED
+	signRequest = pb.
+			MessageTriggerEnumType_MESSAGE_TRIGGER_ENUM_TYPE_SIGN_CHARGE_POINT_CERTIFICATE
+	noMessage = pb.
+			MessageTriggerEnumType_MESSAGE_TRIGGER_ENUM_TYPE_UNSPECIFIED
+	notImplemented = pb.
+			TriggerMessageStatusEnumType_TRIGGER_MESSAGE_STATUS_ENUM_TYPE_NOT_IMPLEMENTED
 	revoked = pb.
 		UpdateFirmwareStatusEnumType_UPDATE_FIRMWARE_STATUS_ENUM_TYPE_REVOKED_CERTIFICATE
 )
@@ -152,6 +162,42 @@ func certificateOperations(ctx context.Context) map[string]operation {
 	}
 }
 
+// renewalOperations lists the operations that renew the certificate of the
+// Charge Point.
+func renewalOperations(ctx context.Context) map[string]operation {
+	return map[string]operation{
+		"CertificateSigned": {
+			call: func(server *command.Server) (proto.Message, error) {
+				return server.CertificateSigned(
+					ctx, &pb.CertificateSignedRequest{
+						StationId:        station,
+						CertificateChain: certificate,
+					},
+				)
+			},
+			action:  "CertificateSigned",
+			payload: `{"certificateChain":"PEM"}`,
+			reply:   `{"status":"Rejected"}`,
+			want:    &pb.CertificateSignedResponse{Status: badCertificate},
+		},
+		"ExtendedTriggerMessage": {
+			call: func(server *command.Server) (proto.Message, error) {
+				return server.ExtendedTriggerMessage(
+					ctx, &pb.ExtendedTriggerMessageRequest{
+						StationId:        station,
+						RequestedMessage: signRequest,
+						ConnectorId:      nil,
+					},
+				)
+			},
+			action:  "ExtendedTriggerMessage",
+			payload: `{"requestedMessage":"SignChargePointCertificate"}`,
+			reply:   `{"status":"NotImplemented"}`,
+			want:    &pb.ExtendedTriggerMessageResponse{Status: notImplemented},
+		},
+	}
+}
+
 // signedOperations lists GetLog and SignedUpdateFirmware.
 func signedOperations(ctx context.Context) map[string]operation {
 	return map[string]operation{
@@ -210,6 +256,26 @@ func TestServer_securityRefusals(t *testing.T) {
 			return server.DeleteCertificate(ctx, &pb.DeleteCertificateRequest{
 				StationId: station, CertificateHashData: hashData(noHash),
 			})
+		},
+		"ExtendedTriggerMessage without requestedMessage": func(
+			server *command.Server,
+		) (proto.Message, error) {
+			return server.ExtendedTriggerMessage(
+				ctx, &pb.ExtendedTriggerMessageRequest{
+					StationId: station, RequestedMessage: noMessage,
+					ConnectorId: nil,
+				},
+			)
+		},
+		"ExtendedTriggerMessage for connector 0": func(
+			server *command.Server,
+		) (proto.Message, error) {
+			return server.ExtendedTriggerMessage(
+				ctx, &pb.ExtendedTriggerMessageRequest{
+					StationId: station, RequestedMessage: signRequest,
+					ConnectorId: new(int32(noConnector)),
+				},
+			)
 		},
 		"GetInstalledCertificateIds without type": func(
 			server *command.Server,

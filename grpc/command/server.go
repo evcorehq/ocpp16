@@ -71,12 +71,13 @@ type unimplemented = pb.UnimplementedCommandServiceServer
 
 // The names in errors of the fields that several requests have.
 const (
-	certificateTypeField = "certificateType"
-	connectorIDField     = "connectorId"
-	idTagField           = "idTag"
-	reservationIDField   = "reservationId"
-	retriesField         = "retries"
-	retryIntervalField   = "retryInterval"
+	certificateTypeField  = "certificateType"
+	connectorIDField      = "connectorId"
+	idTagField            = "idTag"
+	requestedMessageField = "requestedMessage"
+	reservationIDField    = "reservationId"
+	retriesField          = "retries"
+	retryIntervalField    = "retryInterval"
 )
 
 // Server is the CommandService of OCPP 1.6.

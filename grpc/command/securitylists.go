@@ -7,6 +7,39 @@ type installedCertificateStatus = types.GetInstalledCertificateStatusEnumType
 // The spec values of each enumeration of the OCPP 1.6 Security Whitepaper, in
 // the spec's order: the order of the ocppapi enums.
 
+// certificateSignedStatuses lists CertificateSignedStatusEnumType
+// (OCPP 1.6 Security Whitepaper, section 6.2).
+func certificateSignedStatuses() []types.CertificateSignedStatusEnumType {
+	return []types.CertificateSignedStatusEnumType{
+		types.CertificateSignedStatusEnumTypeAccepted,
+		types.CertificateSignedStatusEnumTypeRejected,
+	}
+}
+
+// extendedMessageTriggers lists MessageTriggerEnumType
+// (OCPP 1.6 Security Whitepaper, section 6.16).
+func extendedMessageTriggers() []types.MessageTriggerEnumType {
+	return []types.MessageTriggerEnumType{
+		types.MessageTriggerEnumTypeBootNotification,
+		types.MessageTriggerEnumTypeLogStatusNotification,
+		types.MessageTriggerEnumTypeFirmwareStatusNotification,
+		types.MessageTriggerEnumTypeHeartbeat,
+		types.MessageTriggerEnumTypeMeterValues,
+		types.MessageTriggerEnumTypeSignChargePointCertificate,
+		types.MessageTriggerEnumTypeStatusNotification,
+	}
+}
+
+// extendedTriggerStatuses lists TriggerMessageStatusEnumType
+// (OCPP 1.6 Security Whitepaper, section 6.17).
+func extendedTriggerStatuses() []types.TriggerMessageStatusEnumType {
+	return []types.TriggerMessageStatusEnumType{
+		types.TriggerMessageStatusEnumTypeAccepted,
+		types.TriggerMessageStatusEnumTypeRejected,
+		types.TriggerMessageStatusEnumTypeNotImplemented,
+	}
+}
+
 // certificateUses lists CertificateUseEnumType
 // (OCPP 1.6 Security Whitepaper, section 6.4).
 func certificateUses() []types.CertificateUseEnumType {

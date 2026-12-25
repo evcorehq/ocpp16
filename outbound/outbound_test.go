@@ -11,12 +11,14 @@ import (
 	"github.com/evcorehq/ocpp16/outbound"
 	"github.com/evcorehq/ocpp16j"
 	"github.com/evcorehq/ocpp16messages/cancelreservation"
+	"github.com/evcorehq/ocpp16messages/certificatesigned"
 	"github.com/evcorehq/ocpp16messages/changeavailability"
 	"github.com/evcorehq/ocpp16messages/changeconfiguration"
 	"github.com/evcorehq/ocpp16messages/clearcache"
 	"github.com/evcorehq/ocpp16messages/clearchargingprofile"
 	"github.com/evcorehq/ocpp16messages/datatransfer"
 	"github.com/evcorehq/ocpp16messages/deletecertificate"
+	"github.com/evcorehq/ocpp16messages/extendedtriggermessage"
 	"github.com/evcorehq/ocpp16messages/getcompositeschedule"
 	"github.com/evcorehq/ocpp16messages/getconfiguration"
 	"github.com/evcorehq/ocpp16messages/getdiagnostics"
@@ -134,6 +136,15 @@ func TestNewCall_SecurityOperations(t *testing.T) {
 	t.Parallel()
 
 	tests := []callCase{
+		{
+			"section 5.1", callOf[certificatesigned.Req],
+			`{"certificateChain":"PEM"}`, "CertificateSigned",
+		},
+		{
+			"section 5.5", callOf[extendedtriggermessage.Req],
+			`{"requestedMessage":"SignChargePointCertificate"}`,
+			"ExtendedTriggerMessage",
+		},
 		{
 			"section 5.3", callOf[deletecertificate.Req],
 			`{"certificateHashData":{"hashAlgorithm":"SHA256",` +
@@ -427,14 +438,14 @@ func TestDecodeConf_ExtraField(t *testing.T) {
 	}
 }
 
-// An Action that the Charge Point initiates, one that is not here yet,
-// or an unknown one has no confirmation here.
+// An Action that the Charge Point initiates, or an unknown one, has no
+// confirmation here.
 func TestDecodeConf_UnsupportedAction(t *testing.T) {
 	t.Parallel()
 
 	for _, action := range []ocpp16j.Action{
 		ocpp16j.ActionBootNotification,
-		ocpp16j.ActionCertificateSigned,
+		ocpp16j.ActionSignCertificate,
 		"Unknown",
 	} {
 		_, err := outbound.DecodeConf(action, json.RawMessage(noFields))
