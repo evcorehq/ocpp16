@@ -71,7 +71,7 @@ go get github.com/evcorehq/ocpp16
 
 | Package | What it holds |
 | --- | --- |
-| [`chargepoint`](chargepoint) | The Charge Point aggregate (Proposal): identity, registration status, last BootNotification, last status of each connector, newest meter value of each connector outside a transaction, and the DataTransfer, diagnostics and firmware events, and those of the Security Whitepaper |
+| [`chargepoint`](chargepoint) | The Charge Point aggregate (Proposal): identity, registration status, last BootNotification, last status of each connector, newest meter value of each connector outside a transaction, and the DataTransfer, diagnostics and firmware events, those of the Security Whitepaper, and the event of each refused Call |
 | [`transaction`](transaction) | The transaction aggregate (Proposal): StartTransaction.req and .conf, the meter values of the transaction, StopTransaction.req; `Value` reads a sampled value as a decimal |
 | [`events`](events) | The event type, and the record of a saved event with its time of receipt |
 | [`store`](store) | The repositories of the aggregates, and the transactionId sequence, a port |
@@ -81,7 +81,7 @@ go get github.com/evcorehq/ocpp16
 | [`memstore`](memstore) | An in-memory store, safe for concurrent use |
 | [`grpc/decider`](grpc/decider) | The Decider client: implements the `decider` port over the DeciderService of the CSMS (gRPC) |
 | [`grpc/command`](grpc/command) | The Command server: serves the CommandService (gRPC), sends each command to the Charge Point through a `Caller` and returns its answer as typed data |
-| [`grpc/events`](grpc/events) | The Events server: serves the EventsService (gRPC), a stream of what the Charge Points reported, from the `Log` port on the outbox of the store; `NewEvent` gives the proto form of a domain event |
+| [`grpc/events`](grpc/events) | The Events server: serves the EventsService (gRPC), a stream of what the Charge Points reported and of the Calls that got a CallError, from the `Log` port on the outbox of the store; `NewEvent` gives the proto form of a domain event |
 | [`grpc/data`](grpc/data) | The Data server: serves the DataService (gRPC), the last boot, the last status and meter value of each connector, and the transactions, from the `Reader` port |
 | [`credentials`](credentials) | The changes of the password and of the security profile over OCPP: a `Caller` stores each change before it sends it, and `Answered` ends it with the answer; the `Store` port keeps them |
 | [`session`](session) | The OCPP-J session of each Charge Point connection: answers to CALLs, one CALL of the Central System in flight, duplicates and timeouts, on the ocppcore session store |
