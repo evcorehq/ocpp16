@@ -129,3 +129,31 @@ func triggerMessageStatuses() []types.TriggerMessageStatus {
 		types.TriggerMessageStatusNotImplemented,
 	}
 }
+
+// clearChargingProfileStatuses lists ClearChargingProfileStatus (OCPP 1.6,
+// section 7.21).
+func clearChargingProfileStatuses() []types.ClearChargingProfileStatus {
+	return []types.ClearChargingProfileStatus{
+		types.ClearChargingProfileStatusAccepted,
+		types.ClearChargingProfileStatusUnknown,
+	}
+}
+
+// getCompositeScheduleStatuses lists GetCompositeScheduleStatus (OCPP 1.6,
+// section 7.26).
+func getCompositeScheduleStatuses() []types.GetCompositeScheduleStatus {
+	return []types.GetCompositeScheduleStatus{
+		types.GetCompositeScheduleStatusAccepted,
+		types.GetCompositeScheduleStatusRejected,
+	}
+}
+
+// chargingProfileStatuses lists ChargingProfileStatus (OCPP 1.6, section
+// 7.11).
+func chargingProfileStatuses() []types.ChargingProfileStatus {
+	return []types.ChargingProfileStatus{
+		types.ChargingProfileStatusAccepted,
+		types.ChargingProfileStatusRejected,
+		types.ChargingProfileStatusNotSupported,
+	}
+}

@@ -2,7 +2,7 @@
 // System initiates, and reads the answers of the Charge Point.
 //
 // OCPP 1.6 chapter 5 lists the operations that the Central System
-// initiates. The package holds those of five feature profiles (section 3.3,
+// initiates. The package holds those of the six feature profiles (section 3.3,
 // Table 2):
 //
 //   - Core: ChangeAvailability, ChangeConfiguration, ClearCache,
@@ -11,14 +11,15 @@
 //   - Firmware Management: GetDiagnostics and UpdateFirmware.
 //   - Local Auth List Management: GetLocalListVersion and SendLocalList.
 //   - Reservation: CancelReservation and ReserveNow.
+//   - Smart Charging: ClearChargingProfile, GetCompositeSchedule and
+//     SetChargingProfile.
 //   - Remote Trigger: TriggerMessage.
 //
 // It also holds five operations of the OCPP 1.6 Security Whitepaper:
 // DeleteCertificate, GetInstalledCertificateIds, GetLog, InstallCertificate
 // and SignedUpdateFirmware.
 //
-// The Smart Charging profile, CertificateSigned and ExtendedTriggerMessage
-// are not here yet.
+// CertificateSigned and ExtendedTriggerMessage are not here yet.
 //
 // The caller builds the request with its constructor in
 // github.com/evcorehq/ocpp16messages, and [NewCall] turns it into an OCPP-J

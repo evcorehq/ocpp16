@@ -1,8 +1,8 @@
 // Package command is the Command API server of OCPP 1.6. [Server]
 // implements the CommandService of
 // [github.com/evcorehq/ocppapi/ocpp16/command]: one RPC per operation that
-// the Central System initiates (OCPP 1.6, chapter 5), except those of the
-// Smart Charging profile, and five of the OCPP 1.6 Security Whitepaper:
+// the Central System initiates (OCPP 1.6, chapter 5), and five of the OCPP
+// 1.6 Security Whitepaper:
 // DeleteCertificate, GetInstalledCertificateIds, GetLog, InstallCertificate
 // and SignedUpdateFirmware.
 //

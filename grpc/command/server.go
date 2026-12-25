@@ -395,6 +395,10 @@ func remoteStartRequest(
 		return remotestarttransaction.Req{}, err
 	}
 
+	if profile != nil && profile.TransactionId() != nil {
+		return remotestarttransaction.Req{}, errRemoteStartTransaction
+	}
+
 	return remotestarttransaction.NewReq(remotestarttransaction.ReqFields{
 		ConnectorId:     connector,
 		IdTag:           tag,

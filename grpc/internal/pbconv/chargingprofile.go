@@ -274,3 +274,57 @@ func optionalDecimal(field string, value *string) (*types.Decimal, error) {
 
 	return &decimal, nil
 }
+
+// ChargingProfilePurpose returns the ChargingProfilePurposeType of an
+// optional proto value (section 7.10), or nil when it is UNSPECIFIED.
+func ChargingProfilePurpose(
+	field string,
+	value pb.ChargingProfilePurposeType,
+) (*types.ChargingProfilePurposeType, error) {
+	return OptionalSpecValue(field, value, chargingProfilePurposes())
+}
+
+// ChargingRateUnit returns the ChargingRateUnitType of an optional proto
+// value (section 7.12), or nil when it is UNSPECIFIED.
+func ChargingRateUnit(
+	field string,
+	value pb.ChargingRateUnitType,
+) (*types.ChargingRateUnitType, error) {
+	return OptionalSpecValue(field, value, chargingRateUnits())
+}
+
+// ChargingScheduleProto returns the proto form of an optional
+// ChargingSchedule (section 7.13), or nil.
+func ChargingScheduleProto(value *types.ChargingSchedule) *pb.ChargingSchedule {
+	if value == nil {
+		return nil
+	}
+
+	var minRate *string
+
+	if rate := value.MinChargingRate(); rate != nil {
+		text := rate.String()
+		minRate = &text
+	}
+
+	periods := value.ChargingSchedulePeriod()
+	out := make([]*pb.ChargingSchedulePeriod, len(periods))
+
+	for index, period := range periods {
+		out[index] = &pb.ChargingSchedulePeriod{
+			StartPeriod:  period.StartPeriod().Value(),
+			Limit:        period.Limit().String(),
+			NumberPhases: OptionalInt32(period.NumberPhases()),
+		}
+	}
+
+	return &pb.ChargingSchedule{
+		Duration:      OptionalInt32(value.Duration()),
+		StartSchedule: OptionalTimestamp(value.StartSchedule()),
+		ChargingRateUnit: ProtoValue[pb.ChargingRateUnitType](
+			value.ChargingRateUnit(), chargingRateUnits(),
+		),
+		ChargingSchedulePeriod: out,
+		MinChargingRate:        minRate,
+	}
+}

@@ -76,7 +76,7 @@ go get github.com/evcorehq/ocpp16
 | [`events`](events) | The event type, and the record of a saved event with its time of receipt |
 | [`store`](store) | The repositories of the aggregates, and the transactionId sequence, a port |
 | [`decider`](decider) | The Decider port: business answers from the CSMS |
-| [`outbound`](outbound) | The Calls of the operations that the Central System initiates, without the Smart Charging profile, and the decoding of their answers |
+| [`outbound`](outbound) | The Calls of the operations that the Central System initiates, and the decoding of their answers |
 | [`dispatch`](dispatch) | The answers to the ten operations that a Charge Point initiates, with the CallError of OCPP-J 1.6 and the Decider fallback |
 | [`memstore`](memstore) | An in-memory store, safe for concurrent use |
 | [`grpc/decider`](grpc/decider) | The Decider client: implements the `decider` port over the DeciderService of the CSMS (gRPC) |
