@@ -11,15 +11,35 @@ import (
 	"github.com/coder/websocket"
 )
 
+// wantAnswer sends a CALL and checks the start of its answer.
+func wantAnswer(
+	t *testing.T, station *websocket.Conn, call, want string,
+) {
+	t.Helper()
+
+	err := station.Write(t.Context(), websocket.MessageText, []byte(call))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, answer, err := station.Read(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !strings.HasPrefix(string(answer), want) {
+		t.Errorf("%s:\n got %s\nwant %s...", call, answer, want)
+	}
+}
+
 // A Charge Point boots, charges once and gets an answer to each
 // message. The engine refuses the field "note", which OCPP 1.6 does not
 // define, and goes on.
 func TestCSMS(t *testing.T) {
 	t.Parallel()
 
-	server := httptest.NewServer(
-		newHandler(slog.New(slog.DiscardHandler), business{}),
-	)
+	handler := newHandler(slog.New(slog.DiscardHandler), business{})
+	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
 
 	//nolint:bodyclose,exhaustruct_v5 // No body after an upgrade.
@@ -69,21 +89,17 @@ func TestCSMS(t *testing.T) {
 			`[3,"7",{"status":"Rejected"`,
 		},
 	} {
-		err = station.Write(
-			t.Context(), websocket.MessageText, []byte(step.call),
-		)
-		if err != nil {
-			t.Fatal(err)
-		}
+		wantAnswer(t, station, step.call, step.answer)
+	}
 
-		_, answer, err := station.Read(t.Context())
-		if err != nil {
-			t.Fatal(err)
-		}
+	err = station.Close(websocket.StatusNormalClosure, "")
+	if err != nil {
+		t.Error(err)
+	}
 
-		if !strings.HasPrefix(string(answer), step.answer) {
-			t.Errorf("%s:\n got %s\nwant %s...",
-				step.call, answer, step.answer)
-		}
+	// Shutdown waits until the server has ended the session.
+	err = handler.Shutdown(t.Context(), int(websocket.StatusGoingAway), "")
+	if err != nil {
+		t.Error(err)
 	}
 }
