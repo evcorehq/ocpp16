@@ -257,26 +257,6 @@ func TestServer_securityRefusals(t *testing.T) {
 				StationId: station, CertificateHashData: hashData(noHash),
 			})
 		},
-		"ExtendedTriggerMessage without requestedMessage": func(
-			server *command.Server,
-		) (proto.Message, error) {
-			return server.ExtendedTriggerMessage(
-				ctx, &pb.ExtendedTriggerMessageRequest{
-					StationId: station, RequestedMessage: noMessage,
-					ConnectorId: nil,
-				},
-			)
-		},
-		"ExtendedTriggerMessage for connector 0": func(
-			server *command.Server,
-		) (proto.Message, error) {
-			return server.ExtendedTriggerMessage(
-				ctx, &pb.ExtendedTriggerMessageRequest{
-					StationId: station, RequestedMessage: signRequest,
-					ConnectorId: new(int32(noConnector)),
-				},
-			)
-		},
 		"GetInstalledCertificateIds without type": func(
 			server *command.Server,
 		) (proto.Message, error) {
@@ -305,6 +285,44 @@ func TestServer_securityRefusals(t *testing.T) {
 			server *command.Server,
 		) (proto.Message, error) {
 			return server.SignedUpdateFirmware(ctx, firmwareRequest(nil))
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			checkRefusal(t, call)
+		})
+	}
+}
+
+// ExtendedTriggerMessage needs a requestedMessage, and its connectorId is
+// greater than 0 (OCPP 1.6 Security Whitepaper, section 5.5).
+func TestServer_triggerRefusals(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+
+	for name, call := range map[string]func(
+		server *command.Server,
+	) (proto.Message, error){
+		"ExtendedTriggerMessage without requestedMessage": func(
+			server *command.Server,
+		) (proto.Message, error) {
+			return server.ExtendedTriggerMessage(
+				ctx, &pb.ExtendedTriggerMessageRequest{
+					StationId: station, RequestedMessage: noMessage,
+					ConnectorId: nil,
+				},
+			)
+		},
+		"ExtendedTriggerMessage for connector 0": func(
+			server *command.Server,
+		) (proto.Message, error) {
+			return server.ExtendedTriggerMessage(
+				ctx, &pb.ExtendedTriggerMessageRequest{
+					StationId: station, RequestedMessage: signRequest,
+					ConnectorId: new(int32(noConnector)),
+				},
+			)
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

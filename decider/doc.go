@@ -10,8 +10,8 @@
 // InternalError where the spec defines none (OCPP-J 1.6, section 4.2.3). For
 // BootNotification that is status Pending with a retry interval (OCPP 1.6,
 // section 7.38), and for SignCertificate status Rejected (OCPP 1.6 Security
-// Whitepaper, A02.FR.12). Transaction messages get CALLERROR InternalError, and the
-// Charge Point retries (OCPP 1.6, section 3.7.1).
+// Whitepaper, A02.FR.12). Transaction messages get CALLERROR InternalError,
+// and the Charge Point retries (OCPP 1.6, section 3.7.1).
 //
 // The Decider has one method per operation that needs a business answer:
 // BootNotification, Authorize, StartTransaction, StopTransaction and
