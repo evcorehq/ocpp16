@@ -43,6 +43,8 @@ with the section names of Conventional Changelog. The project follows
 
 ### Features
 
+- `examples/csms`: a whole Central System in one process, without a database.
+  Start it with `go run github.com/evcorehq/ocpp16/examples/csms@latest`.
 - `chargepoint.CallRefused`: the event of a Call that got a CallError because
   its Payload breaks a rule or its Action has no handler. It keeps the Payload,
   so the CSMS can find what a discarded StopTransaction.req reported. The

@@ -67,6 +67,20 @@ Design:
 go get github.com/evcorehq/ocpp16
 ```
 
+## Try it
+
+[`examples/csms`](examples/csms) is a whole Central System in one process,
+without a database:
+
+```sh
+go run github.com/evcorehq/ocpp16/examples/csms@latest
+```
+
+A Charge Point connects to `ws://localhost:9000/<identity>`. The example
+accepts each Charge Point and each idTag, and checks no password: use it only
+for a test on a closed network. To start your own, copy the folder and put your
+business answers in `decider.go`.
+
 ## Packages
 
 | Package | What it holds |
@@ -136,6 +150,8 @@ The standard library comes first. This module uses only these modules:
 | [`google.golang.org/grpc`](https://pkg.go.dev/google.golang.org/grpc), [`google.golang.org/protobuf`](https://pkg.go.dev/google.golang.org/protobuf) | gRPC and protobuf for those adapters (plan decision D5). The domain packages never import them |
 | [`github.com/evcorehq/ocppcore`](https://github.com/evcorehq/ocppcore) | The session mechanics of OCPP-J that every version shares: pending CALLs, the outbox, duplicates and timeouts (package `session`) |
 | [`github.com/evcorehq/ocppsecurity`](https://github.com/evcorehq/ocppsecurity) | The security profiles and the password hash (package `credentials`) |
+| [`github.com/evcorehq/ocppj-ws`](https://github.com/evcorehq/ocppj-ws) | The WebSocket, used only under `examples` |
+| [`github.com/coder/websocket`](https://github.com/coder/websocket) | The Charge Point in the test of the example, used only under `examples` |
 
 ## Tests
 
