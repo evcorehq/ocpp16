@@ -154,7 +154,8 @@ func connectorID() *int32 {
 	return new(int32(connector))
 }
 
-// operations lists each operation of chapter 5 with a request, the
+// operations lists each operation of chapter 5 and of the Security
+// Whitepaper with a request, the
 // .req it must send (chapter 6) and the station's .conf.
 func operations(ctx context.Context) map[string]operation {
 	all := availabilityOperations(ctx)
@@ -163,6 +164,8 @@ func operations(ctx context.Context) map[string]operation {
 	maps.Copy(all, reservationOperations(ctx))
 	maps.Copy(all, localListOperations(ctx))
 	maps.Copy(all, maintenanceOperations(ctx))
+	maps.Copy(all, certificateOperations(ctx))
+	maps.Copy(all, signedOperations(ctx))
 
 	return all
 }
@@ -387,6 +390,23 @@ func TestServer_notConnected(t *testing.T) {
 	})
 	if status.Code(err) != codes.Unavailable {
 		t.Errorf("err = %v, want Unavailable", err)
+	}
+}
+
+// A Caller that refuses a value in the Call gives InvalidArgument.
+func TestServer_invalidCall(t *testing.T) {
+	t.Parallel()
+
+	fake := newStation(accepted)
+	fake.failure = fmt.Errorf("credentials: %w", command.ErrInvalidCall)
+
+	_, err := command.NewServer(fake).ChangeConfiguration(
+		t.Context(), &pb.ChangeConfigurationRequest{
+			StationId: station, Key: "SecurityProfile", Value: "9",
+		},
+	)
+	if status.Code(err) != codes.InvalidArgument {
+		t.Errorf("err = %v, want InvalidArgument", err)
 	}
 }
 

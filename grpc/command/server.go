@@ -36,6 +36,11 @@ var ErrNotConnected = errors.New("command: Charge Point not connected")
 // command.
 var ErrNoAnswer = errors.New("command: no answer from the Charge Point")
 
+// ErrInvalidCall is the error a [Caller] returns when it refuses to send the
+// Call, because a value in it breaks the spec. The server answers
+// InvalidArgument.
+var ErrInvalidCall = errors.New("command: invalid value in the Call")
+
 // Caller sends a Call to a connected Charge Point and waits for its answer.
 // The core implements it on the Charge Point's session: one CALL in flight
 // at a time, and the session's own timeout (OCPP-J 1.6, section 4.1.1).
@@ -46,6 +51,8 @@ type Caller interface {
 	// The error must be, or wrap, one of these:
 	//   - ErrNotConnected: the Charge Point has no open connection, and
 	//     nothing was sent.
+	//   - ErrInvalidCall: a value in call breaks the spec, and nothing was
+	//     sent.
 	//   - ErrNoAnswer: the Charge Point sent no answer within the
 	//     session's timeout.
 	//   - ctx.Err(): ctx ended first.
@@ -64,11 +71,12 @@ type unimplemented = pb.UnimplementedCommandServiceServer
 
 // The names in errors of the fields that several requests have.
 const (
-	connectorIDField   = "connectorId"
-	idTagField         = "idTag"
-	reservationIDField = "reservationId"
-	retriesField       = "retries"
-	retryIntervalField = "retryInterval"
+	certificateTypeField = "certificateType"
+	connectorIDField     = "connectorId"
+	idTagField           = "idTag"
+	reservationIDField   = "reservationId"
+	retriesField         = "retries"
+	retryIntervalField   = "retryInterval"
 )
 
 // Server is the CommandService of OCPP 1.6.
@@ -517,6 +525,8 @@ func callError(message ocpp16j.CallError) error {
 // callFailed returns the gRPC status of a failed Caller.Call.
 func callFailed(err error) error {
 	switch {
+	case errors.Is(err, ErrInvalidCall):
+		return invalidArgument(err)
 	case errors.Is(err, ErrNotConnected):
 		return status.Error(codes.Unavailable, err.Error())
 	case errors.Is(err, ErrNoAnswer):

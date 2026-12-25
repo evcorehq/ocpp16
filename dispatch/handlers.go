@@ -15,8 +15,6 @@ import (
 	"github.com/evcorehq/ocpp16messages/authorize"
 	"github.com/evcorehq/ocpp16messages/bootnotification"
 	"github.com/evcorehq/ocpp16messages/datatransfer"
-	"github.com/evcorehq/ocpp16messages/diagnosticsstatusnotification"
-	"github.com/evcorehq/ocpp16messages/firmwarestatusnotification"
 	"github.com/evcorehq/ocpp16messages/heartbeat"
 	"github.com/evcorehq/ocpp16messages/metervalues"
 	"github.com/evcorehq/ocpp16messages/starttransaction"
@@ -209,66 +207,6 @@ func (d *Dispatcher) dataTransferAnswer(
 	}
 
 	return conf, nil
-}
-
-// handleDiagnosticsStatus records a DiagnosticsStatusNotification.req, the
-// progress of a diagnostics upload (OCPP 1.6, section 4.4). The answer has
-// no fields (section 6.18).
-func handleDiagnosticsStatus(
-	ctx context.Context,
-	dispatcher *Dispatcher,
-	identity chargepoint.Identity,
-	payload json.RawMessage,
-) (json.RawMessage, error) {
-	request, err := ocpp16j.DecodePayload[diagnosticsstatusnotification.Req](
-		payload,
-	)
-	if err != nil {
-		return nil, fmt.Errorf(
-			"dispatch: DiagnosticsStatusNotification.req: %w", err,
-		)
-	}
-
-	err = dispatcher.recordReport(ctx, identity,
-		chargepoint.DiagnosticsStatusReported{
-			Identity: identity, Request: request,
-		},
-	)
-	if err != nil {
-		return nil, err
-	}
-
-	return encode(diagnosticsstatusnotification.NewConf())
-}
-
-// handleFirmwareStatus records a FirmwareStatusNotification.req, the
-// progress of a firmware update (OCPP 1.6, section 4.5). The answer has no
-// fields (section 6.20).
-func handleFirmwareStatus(
-	ctx context.Context,
-	dispatcher *Dispatcher,
-	identity chargepoint.Identity,
-	payload json.RawMessage,
-) (json.RawMessage, error) {
-	request, err := ocpp16j.DecodePayload[firmwarestatusnotification.Req](
-		payload,
-	)
-	if err != nil {
-		return nil, fmt.Errorf(
-			"dispatch: FirmwareStatusNotification.req: %w", err,
-		)
-	}
-
-	err = dispatcher.recordReport(ctx, identity,
-		chargepoint.FirmwareStatusReported{
-			Identity: identity, Request: request,
-		},
-	)
-	if err != nil {
-		return nil, err
-	}
-
-	return encode(firmwarestatusnotification.NewConf())
 }
 
 // handleHeartbeat answers a Heartbeat.req with the current time of the

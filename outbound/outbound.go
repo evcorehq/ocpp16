@@ -11,14 +11,19 @@ import (
 	"github.com/evcorehq/ocpp16messages/changeconfiguration"
 	"github.com/evcorehq/ocpp16messages/clearcache"
 	"github.com/evcorehq/ocpp16messages/datatransfer"
+	"github.com/evcorehq/ocpp16messages/deletecertificate"
 	"github.com/evcorehq/ocpp16messages/getconfiguration"
 	"github.com/evcorehq/ocpp16messages/getdiagnostics"
+	"github.com/evcorehq/ocpp16messages/getinstalledcertificateids"
 	"github.com/evcorehq/ocpp16messages/getlocallistversion"
+	"github.com/evcorehq/ocpp16messages/getlog"
+	"github.com/evcorehq/ocpp16messages/installcertificate"
 	"github.com/evcorehq/ocpp16messages/remotestarttransaction"
 	"github.com/evcorehq/ocpp16messages/remotestoptransaction"
 	"github.com/evcorehq/ocpp16messages/reservenow"
 	"github.com/evcorehq/ocpp16messages/reset"
 	"github.com/evcorehq/ocpp16messages/sendlocallist"
+	"github.com/evcorehq/ocpp16messages/signedupdatefirmware"
 	"github.com/evcorehq/ocpp16messages/triggermessage"
 	"github.com/evcorehq/ocpp16messages/unlockconnector"
 	"github.com/evcorehq/ocpp16messages/updatefirmware"
@@ -32,8 +37,9 @@ var ErrUnsupportedAction = errors.New(
 )
 
 // Request is the request of an operation that the Central System initiates
-// (OCPP 1.6, chapter 5). The three operations of the Smart Charging profile
-// are not here yet.
+// (OCPP 1.6, chapter 5, and the OCPP 1.6 Security Whitepaper). The three
+// operations of the Smart Charging profile, CertificateSigned and
+// ExtendedTriggerMessage are not here yet.
 type Request interface {
 	cancelreservation.Req |
 		changeavailability.Req |
@@ -50,7 +56,12 @@ type Request interface {
 		sendlocallist.Req |
 		triggermessage.Req |
 		unlockconnector.Req |
-		updatefirmware.Req
+		updatefirmware.Req |
+		deletecertificate.Req |
+		getinstalledcertificateids.Req |
+		getlog.Req |
+		installcertificate.Req |
+		signedupdatefirmware.Req
 }
 
 // NewCall returns the Call that sends request with the given UniqueId. The
@@ -121,7 +132,7 @@ type operation struct {
 	decodeConf func(payload json.RawMessage) (any, error)
 }
 
-// operations returns the operations of [Request] (OCPP 1.6, chapter 5).
+// operations returns the operations of [Request].
 func operations() []operation {
 	return []operation{
 		op[cancelreservation.Req, cancelreservation.Conf](
@@ -161,6 +172,19 @@ func operations() []operation {
 		),
 		op[updatefirmware.Req, updatefirmware.Conf](
 			ocpp16j.ActionUpdateFirmware,
+		),
+		op[deletecertificate.Req, deletecertificate.Conf](
+			ocpp16j.ActionDeleteCertificate,
+		),
+		op[getinstalledcertificateids.Req, getinstalledcertificateids.Conf](
+			ocpp16j.ActionGetInstalledCertificateIds,
+		),
+		op[getlog.Req, getlog.Conf](ocpp16j.ActionGetLog),
+		op[installcertificate.Req, installcertificate.Conf](
+			ocpp16j.ActionInstallCertificate,
+		),
+		op[signedupdatefirmware.Req, signedupdatefirmware.Conf](
+			ocpp16j.ActionSignedUpdateFirmware,
 		),
 	}
 }

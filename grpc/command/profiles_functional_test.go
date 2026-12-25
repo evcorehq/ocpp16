@@ -118,7 +118,7 @@ func localListOperations(ctx context.Context) map[string]operation {
 			payload: `{"listVersion":3,"localAuthorizationList":[{"idTag":` +
 				`"04A2B3C4","idTagInfo":{"status":"Accepted"}}],` +
 				`"updateType":"Full"}`,
-			reply: `{"status":"Failed"}`,
+			reply: failedReply,
 			want:  &pb.SendLocalListResponse{Status: listFailed},
 		},
 		"SendLocalList that deletes": {
@@ -133,7 +133,7 @@ func localListOperations(ctx context.Context) map[string]operation {
 			action: sendLocalList,
 			payload: `{"listVersion":3,"localAuthorizationList":` +
 				`[{"idTag":"04A2B3C4"}],"updateType":"Differential"}`,
-			reply: `{"status":"Failed"}`,
+			reply: failedReply,
 			want:  &pb.SendLocalListResponse{Status: listFailed},
 		},
 	}

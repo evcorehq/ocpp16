@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"time"
 
 	"github.com/evcorehq/ocpp16/chargepoint"
@@ -124,18 +125,19 @@ func (d *Dispatcher) HandleCall(
 
 // handlers returns the handler of each Action that the Dispatcher answers.
 func handlers() map[ocpp16j.Action]handler {
-	return map[ocpp16j.Action]handler{
-		ocpp16j.ActionAuthorize:                     handleAuthorize,
-		ocpp16j.ActionBootNotification:              handleBootNotification,
-		ocpp16j.ActionDataTransfer:                  handleDataTransfer,
-		ocpp16j.ActionDiagnosticsStatusNotification: handleDiagnosticsStatus,
-		ocpp16j.ActionFirmwareStatusNotification:    handleFirmwareStatus,
-		ocpp16j.ActionHeartbeat:                     handleHeartbeat,
-		ocpp16j.ActionMeterValues:                   handleMeterValues,
-		ocpp16j.ActionStartTransaction:              handleStartTransaction,
-		ocpp16j.ActionStatusNotification:            handleStatusNotification,
-		ocpp16j.ActionStopTransaction:               handleStopTransaction,
+	all := map[ocpp16j.Action]handler{
+		ocpp16j.ActionAuthorize:          handleAuthorize,
+		ocpp16j.ActionBootNotification:   handleBootNotification,
+		ocpp16j.ActionDataTransfer:       handleDataTransfer,
+		ocpp16j.ActionHeartbeat:          handleHeartbeat,
+		ocpp16j.ActionMeterValues:        handleMeterValues,
+		ocpp16j.ActionStartTransaction:   handleStartTransaction,
+		ocpp16j.ActionStatusNotification: handleStatusNotification,
+		ocpp16j.ActionStopTransaction:    handleStopTransaction,
 	}
+	maps.Copy(all, reportHandlers())
+
+	return all
 }
 
 // refuseAction answers a Call whose Action has no handler (OCPP-J 1.6,
