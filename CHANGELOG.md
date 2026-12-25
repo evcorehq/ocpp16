@@ -43,6 +43,12 @@ with the section names of Conventional Changelog. The project follows
 
 ### Features
 
+- Packages `outbound` and `grpc/command`: ClearChargingProfile,
+  GetCompositeSchedule and SetChargingProfile. Every operation of chapter 5
+  is there. The Command server refuses a charging profile that its purpose
+  does not allow on the connector, a TxProfile without transactionId, and a
+  RemoteStartTransaction whose profile has a transactionId (sections 3.13.1
+  and 5.16).
 - `grpc/data`: the server of the Data API: GetChargePoint, GetTransaction
   and ListTransactions, from the new `Reader` port. `memstore` implements
   it with the new method `Transactions`.
@@ -65,8 +71,7 @@ with the section names of Conventional Changelog. The project follows
   4.2.3).
 - Packages `outbound` and `grpc/command`: CancelReservation,
   GetDiagnostics, GetLocalListVersion, ReserveNow, SendLocalList,
-  TriggerMessage and UpdateFirmware. Every operation of chapter 5 is there
-  but the three of the Smart Charging profile.
+  TriggerMessage and UpdateFirmware.
 - Package `dispatch` answers DiagnosticsStatusNotification and
   FirmwareStatusNotification (sections 4.4 and 4.5). It saves each one as
   an event, `chargepoint.DiagnosticsStatusReported` or

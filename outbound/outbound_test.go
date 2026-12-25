@@ -14,8 +14,10 @@ import (
 	"github.com/evcorehq/ocpp16messages/changeavailability"
 	"github.com/evcorehq/ocpp16messages/changeconfiguration"
 	"github.com/evcorehq/ocpp16messages/clearcache"
+	"github.com/evcorehq/ocpp16messages/clearchargingprofile"
 	"github.com/evcorehq/ocpp16messages/datatransfer"
 	"github.com/evcorehq/ocpp16messages/deletecertificate"
+	"github.com/evcorehq/ocpp16messages/getcompositeschedule"
 	"github.com/evcorehq/ocpp16messages/getconfiguration"
 	"github.com/evcorehq/ocpp16messages/getdiagnostics"
 	"github.com/evcorehq/ocpp16messages/getinstalledcertificateids"
@@ -27,6 +29,7 @@ import (
 	"github.com/evcorehq/ocpp16messages/reservenow"
 	"github.com/evcorehq/ocpp16messages/reset"
 	"github.com/evcorehq/ocpp16messages/sendlocallist"
+	"github.com/evcorehq/ocpp16messages/setchargingprofile"
 	"github.com/evcorehq/ocpp16messages/signedupdatefirmware"
 	"github.com/evcorehq/ocpp16messages/triggermessage"
 	"github.com/evcorehq/ocpp16messages/unlockconnector"
@@ -158,6 +161,39 @@ func TestNewCall_SecurityOperations(t *testing.T) {
 				`"retrieveDateTime":"2026-12-21T13:00:00Z",` +
 				`"signingCertificate":"PEM","signature":"AA=="}}`,
 			"SignedUpdateFirmware",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.action+separator+test.name, func(t *testing.T) {
+			t.Parallel()
+
+			checkCall(t, test)
+		})
+	}
+}
+
+// The operations of the Smart Charging profile go out the same way.
+func TestNewCall_SmartCharging(t *testing.T) {
+	t.Parallel()
+
+	tests := []callCase{
+		{
+			"section 5.5", callOf[clearchargingprofile.Req],
+			`{"id":1}`, "ClearChargingProfile",
+		},
+		{
+			"section 5.7", callOf[getcompositeschedule.Req],
+			`{"connectorId":1,"duration":3600}`, "GetCompositeSchedule",
+		},
+		{
+			"section 5.16", callOf[setchargingprofile.Req],
+			`{"connectorId":1,"csChargingProfiles":{"chargingProfileId":1,` +
+				`"stackLevel":0,"chargingProfilePurpose":"TxDefaultProfile",` +
+				`"chargingProfileKind":"Relative","chargingSchedule":` +
+				`{"chargingRateUnit":"A","chargingSchedulePeriod":` +
+				`[{"startPeriod":0,"limit":16.5}]}}}`,
+			"SetChargingProfile",
 		},
 	}
 
@@ -391,14 +427,14 @@ func TestDecodeConf_ExtraField(t *testing.T) {
 	}
 }
 
-// An Action that the Charge Point initiates, one of the Smart Charging
-// profile, or an unknown one has no confirmation here.
+// An Action that the Charge Point initiates, one that is not here yet,
+// or an unknown one has no confirmation here.
 func TestDecodeConf_UnsupportedAction(t *testing.T) {
 	t.Parallel()
 
 	for _, action := range []ocpp16j.Action{
 		ocpp16j.ActionBootNotification,
-		ocpp16j.ActionSetChargingProfile,
+		ocpp16j.ActionCertificateSigned,
 		"Unknown",
 	} {
 		_, err := outbound.DecodeConf(action, json.RawMessage(noFields))

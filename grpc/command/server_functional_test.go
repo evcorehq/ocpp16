@@ -26,6 +26,8 @@ const (
 	station = "CP001"
 	// accepted is the payload of a .conf with status Accepted.
 	accepted = `{"status":"Accepted"}`
+	// rejected is the payload of a .conf with status Rejected.
+	rejected = `{"status":"Rejected"}`
 	// idTag is the idTag of the transaction tests.
 	idTag = "04A2B3C4"
 	// heartbeatKey is a configuration key of OCPP 1.6, section 9.1.
@@ -164,6 +166,9 @@ func operations(ctx context.Context) map[string]operation {
 	maps.Copy(all, reservationOperations(ctx))
 	maps.Copy(all, localListOperations(ctx))
 	maps.Copy(all, maintenanceOperations(ctx))
+	maps.Copy(all, profileOperations(ctx))
+	maps.Copy(all, clearOperations(ctx))
+	maps.Copy(all, compositeOperations(ctx))
 	maps.Copy(all, certificateOperations(ctx))
 	maps.Copy(all, signedOperations(ctx))
 
@@ -216,7 +221,7 @@ func availabilityOperations(ctx context.Context) map[string]operation {
 			},
 			action:  "ClearCache",
 			payload: `{}`,
-			reply:   `{"status":"Rejected"}`,
+			reply:   rejected,
 			want: &pb.ClearCacheResponse{
 				Status: cacheRejected,
 			},
@@ -304,7 +309,7 @@ func transactionOperations(ctx context.Context) map[string]operation {
 			},
 			action:  "RemoteStopTransaction",
 			payload: `{"transactionId":42}`,
-			reply:   `{"status":"Rejected"}`,
+			reply:   rejected,
 			want: &pb.RemoteStopTransactionResponse{
 				Status: stopRejected,
 			},
@@ -566,30 +571,10 @@ func TestServer_remoteStartChargingProfile(t *testing.T) {
 	_, err := command.NewServer(fake).RemoteStartTransaction(
 		t.Context(),
 		&pb.RemoteStartTransactionRequest{
-			StationId:   station,
-			ConnectorId: connectorID(),
-			IdTag:       idTag,
-			ChargingProfile: &pbtypes.ChargingProfile{
-				ChargingProfileId:      connector,
-				TransactionId:          nil,
-				StackLevel:             mainController,
-				ChargingProfilePurpose: txProfile,
-				ChargingProfileKind:    relative,
-				RecurrencyKind:         noKind,
-				ValidFrom:              nil,
-				ValidTo:                nil,
-				ChargingSchedule: &pbtypes.ChargingSchedule{
-					Duration:         nil,
-					StartSchedule:    nil,
-					ChargingRateUnit: amperes,
-					ChargingSchedulePeriod: []*pbtypes.ChargingSchedulePeriod{{
-						StartPeriod:  mainController,
-						Limit:        "16.5",
-						NumberPhases: nil,
-					}},
-					MinChargingRate: nil,
-				},
-			},
+			StationId:       station,
+			ConnectorId:     connectorID(),
+			IdTag:           idTag,
+			ChargingProfile: chargingProfile(txProfile, nil),
 		},
 	)
 	if err != nil {

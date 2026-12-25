@@ -4,14 +4,17 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/evcorehq/ocpp16j"
 	"github.com/evcorehq/ocpp16messages/cancelreservation"
 	"github.com/evcorehq/ocpp16messages/changeavailability"
 	"github.com/evcorehq/ocpp16messages/changeconfiguration"
 	"github.com/evcorehq/ocpp16messages/clearcache"
+	"github.com/evcorehq/ocpp16messages/clearchargingprofile"
 	"github.com/evcorehq/ocpp16messages/datatransfer"
 	"github.com/evcorehq/ocpp16messages/deletecertificate"
+	"github.com/evcorehq/ocpp16messages/getcompositeschedule"
 	"github.com/evcorehq/ocpp16messages/getconfiguration"
 	"github.com/evcorehq/ocpp16messages/getdiagnostics"
 	"github.com/evcorehq/ocpp16messages/getinstalledcertificateids"
@@ -23,6 +26,7 @@ import (
 	"github.com/evcorehq/ocpp16messages/reservenow"
 	"github.com/evcorehq/ocpp16messages/reset"
 	"github.com/evcorehq/ocpp16messages/sendlocallist"
+	"github.com/evcorehq/ocpp16messages/setchargingprofile"
 	"github.com/evcorehq/ocpp16messages/signedupdatefirmware"
 	"github.com/evcorehq/ocpp16messages/triggermessage"
 	"github.com/evcorehq/ocpp16messages/unlockconnector"
@@ -37,15 +41,16 @@ var ErrUnsupportedAction = errors.New(
 )
 
 // Request is the request of an operation that the Central System initiates
-// (OCPP 1.6, chapter 5, and the OCPP 1.6 Security Whitepaper). The three
-// operations of the Smart Charging profile, CertificateSigned and
-// ExtendedTriggerMessage are not here yet.
+// (OCPP 1.6, chapter 5, and the OCPP 1.6 Security Whitepaper).
+// CertificateSigned and ExtendedTriggerMessage are not here yet.
 type Request interface {
 	cancelreservation.Req |
 		changeavailability.Req |
 		changeconfiguration.Req |
 		clearcache.Req |
+		clearchargingprofile.Req |
 		datatransfer.Req |
+		getcompositeschedule.Req |
 		getconfiguration.Req |
 		getdiagnostics.Req |
 		getlocallistversion.Req |
@@ -54,6 +59,7 @@ type Request interface {
 		reservenow.Req |
 		reset.Req |
 		sendlocallist.Req |
+		setchargingprofile.Req |
 		triggermessage.Req |
 		unlockconnector.Req |
 		updatefirmware.Req |
@@ -134,6 +140,11 @@ type operation struct {
 
 // operations returns the operations of [Request].
 func operations() []operation {
+	return slices.Concat(chapterOperations(), securityOperations())
+}
+
+// chapterOperations returns the operations of OCPP 1.6, chapter 5.
+func chapterOperations() []operation {
 	return []operation{
 		op[cancelreservation.Req, cancelreservation.Conf](
 			ocpp16j.ActionCancelReservation,
@@ -145,7 +156,13 @@ func operations() []operation {
 			ocpp16j.ActionChangeConfiguration,
 		),
 		op[clearcache.Req, clearcache.Conf](ocpp16j.ActionClearCache),
+		op[clearchargingprofile.Req, clearchargingprofile.Conf](
+			ocpp16j.ActionClearChargingProfile,
+		),
 		op[datatransfer.Req, datatransfer.Conf](ocpp16j.ActionDataTransfer),
+		op[getcompositeschedule.Req, getcompositeschedule.Conf](
+			ocpp16j.ActionGetCompositeSchedule,
+		),
 		op[getconfiguration.Req, getconfiguration.Conf](
 			ocpp16j.ActionGetConfiguration,
 		),
@@ -164,6 +181,9 @@ func operations() []operation {
 		op[reservenow.Req, reservenow.Conf](ocpp16j.ActionReserveNow),
 		op[reset.Req, reset.Conf](ocpp16j.ActionReset),
 		op[sendlocallist.Req, sendlocallist.Conf](ocpp16j.ActionSendLocalList),
+		op[setchargingprofile.Req, setchargingprofile.Conf](
+			ocpp16j.ActionSetChargingProfile,
+		),
 		op[triggermessage.Req, triggermessage.Conf](
 			ocpp16j.ActionTriggerMessage,
 		),
@@ -173,6 +193,13 @@ func operations() []operation {
 		op[updatefirmware.Req, updatefirmware.Conf](
 			ocpp16j.ActionUpdateFirmware,
 		),
+	}
+}
+
+// securityOperations returns the operations of the OCPP 1.6 Security
+// Whitepaper.
+func securityOperations() []operation {
+	return []operation{
 		op[deletecertificate.Req, deletecertificate.Conf](
 			ocpp16j.ActionDeleteCertificate,
 		),
