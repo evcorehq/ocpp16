@@ -93,6 +93,7 @@ linters:
             - github.com/evcorehq/ocpp16messages
             - github.com/evcorehq/ocpp16types
             - github.com/evcorehq/ocppcore
+            - github.com/evcorehq/ocppsecurity
             # The gRPC adapters under grpc/ (plan decision D5).
             - github.com/evcorehq/ocppapi
             - google.golang.org/grpc

@@ -15,18 +15,26 @@ import (
 	"github.com/evcorehq/ocpp16messages/changeconfiguration"
 	"github.com/evcorehq/ocpp16messages/clearcache"
 	"github.com/evcorehq/ocpp16messages/datatransfer"
+	"github.com/evcorehq/ocpp16messages/deletecertificate"
 	"github.com/evcorehq/ocpp16messages/getconfiguration"
 	"github.com/evcorehq/ocpp16messages/getdiagnostics"
+	"github.com/evcorehq/ocpp16messages/getinstalledcertificateids"
 	"github.com/evcorehq/ocpp16messages/getlocallistversion"
+	"github.com/evcorehq/ocpp16messages/getlog"
+	"github.com/evcorehq/ocpp16messages/installcertificate"
 	"github.com/evcorehq/ocpp16messages/remotestarttransaction"
 	"github.com/evcorehq/ocpp16messages/remotestoptransaction"
 	"github.com/evcorehq/ocpp16messages/reservenow"
 	"github.com/evcorehq/ocpp16messages/reset"
 	"github.com/evcorehq/ocpp16messages/sendlocallist"
+	"github.com/evcorehq/ocpp16messages/signedupdatefirmware"
 	"github.com/evcorehq/ocpp16messages/triggermessage"
 	"github.com/evcorehq/ocpp16messages/unlockconnector"
 	"github.com/evcorehq/ocpp16messages/updatefirmware"
 )
+
+// separator is between the parts of a subtest name.
+const separator = " "
 
 const (
 	messageId = "19223201"
@@ -110,7 +118,51 @@ func TestNewCall_CoreOperations(t *testing.T) {
 	}
 
 	for _, test := range tests {
-		t.Run(test.action+", "+test.name, func(t *testing.T) {
+		t.Run(test.action+separator+test.name, func(t *testing.T) {
+			t.Parallel()
+
+			checkCall(t, test)
+		})
+	}
+}
+
+// The operations of the Security Whitepaper go out the same way.
+func TestNewCall_SecurityOperations(t *testing.T) {
+	t.Parallel()
+
+	tests := []callCase{
+		{
+			"section 5.3", callOf[deletecertificate.Req],
+			`{"certificateHashData":{"hashAlgorithm":"SHA256",` +
+				`"issuerNameHash":"AA","issuerKeyHash":"BB",` +
+				`"serialNumber":"FFF"}}`, "DeleteCertificate",
+		},
+		{
+			"section 5.7", callOf[getinstalledcertificateids.Req],
+			`{"certificateType":"ManufacturerRootCertificate"}`,
+			"GetInstalledCertificateIds",
+		},
+		{
+			"section 5.9", callOf[getlog.Req],
+			`{"logType":"SecurityLog","requestId":1,` +
+				`"log":{"remoteLocation":"https://example.com"}}`, "GetLog",
+		},
+		{
+			"section 5.11", callOf[installcertificate.Req],
+			`{"certificateType":"CentralSystemRootCertificate",` +
+				`"certificate":"PEM"}`, "InstallCertificate",
+		},
+		{
+			"section 5.21", callOf[signedupdatefirmware.Req],
+			`{"requestId":1,"firmware":{"location":"https://example.com",` +
+				`"retrieveDateTime":"2026-12-21T13:00:00Z",` +
+				`"signingCertificate":"PEM","signature":"AA=="}}`,
+			"SignedUpdateFirmware",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.action+separator+test.name, func(t *testing.T) {
 			t.Parallel()
 
 			checkCall(t, test)
@@ -162,7 +214,7 @@ func TestNewCall_OtherProfiles(t *testing.T) {
 	}
 
 	for _, test := range tests {
-		t.Run(test.action+", "+test.name, func(t *testing.T) {
+		t.Run(test.action+separator+test.name, func(t *testing.T) {
 			t.Parallel()
 
 			checkCall(t, test)

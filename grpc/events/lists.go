@@ -27,3 +27,38 @@ func firmwareStatuses() []types.FirmwareStatus {
 		types.FirmwareStatusInstalled,
 	}
 }
+
+// uploadLogStatuses lists UploadLogStatusEnumType
+// (OCPP 1.6 Security Whitepaper, section 6.19).
+func uploadLogStatuses() []types.UploadLogStatusEnumType {
+	return []types.UploadLogStatusEnumType{
+		types.UploadLogStatusEnumTypeBadMessage,
+		types.UploadLogStatusEnumTypeIdle,
+		types.UploadLogStatusEnumTypeNotSupportedOperation,
+		types.UploadLogStatusEnumTypePermissionDenied,
+		types.UploadLogStatusEnumTypeUploaded,
+		types.UploadLogStatusEnumTypeUploadFailure,
+		types.UploadLogStatusEnumTypeUploading,
+	}
+}
+
+// signedFirmwareStatuses lists FirmwareStatusEnumType
+// (OCPP 1.6 Security Whitepaper, section 6.8).
+func signedFirmwareStatuses() []types.FirmwareStatusEnumType {
+	return []types.FirmwareStatusEnumType{
+		types.FirmwareStatusEnumTypeDownloaded,
+		types.FirmwareStatusEnumTypeDownloadFailed,
+		types.FirmwareStatusEnumTypeDownloading,
+		types.FirmwareStatusEnumTypeDownloadScheduled,
+		types.FirmwareStatusEnumTypeDownloadPaused,
+		types.FirmwareStatusEnumTypeIdle,
+		types.FirmwareStatusEnumTypeInstallationFailed,
+		types.FirmwareStatusEnumTypeInstalling,
+		types.FirmwareStatusEnumTypeInstalled,
+		types.FirmwareStatusEnumTypeInstallRebooting,
+		types.FirmwareStatusEnumTypeInstallScheduled,
+		types.FirmwareStatusEnumTypeInstallVerificationFailed,
+		types.FirmwareStatusEnumTypeInvalidSignature,
+		types.FirmwareStatusEnumTypeSignatureVerified,
+	}
+}

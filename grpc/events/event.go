@@ -25,6 +25,10 @@ var ErrUnknownEvent = errors.New("events: unknown event")
 func NewEvent(record domain.Record) (*pb.Event, error) {
 	message := chargePointEvent(record.Event)
 	if message == nil {
+		message = progressEvent(record.Event)
+	}
+
+	if message == nil {
 		message = transactionEvent(record.Event)
 	}
 
@@ -53,10 +57,6 @@ func chargePointEvent(event domain.Event) *pb.Event {
 		return meterValues(event.Identity, event.Request)
 	case chargepoint.DataTransferred:
 		return dataTransfer(event)
-	case chargepoint.DiagnosticsStatusReported:
-		return diagnosticsStatus(event)
-	case chargepoint.FirmwareStatusReported:
-		return firmwareStatus(event)
 	default:
 		return nil
 	}
@@ -179,32 +179,6 @@ func dataTransfer(event chargepoint.DataTransferred) *pb.Event {
 		Status:       pbconv.DataTransferStatusProto(event.Response.Status()),
 		ResponseData: event.Response.Data(),
 	}}
-
-	return message
-}
-
-func diagnosticsStatus(event chargepoint.DiagnosticsStatusReported) *pb.Event {
-	message := newMessage(event.Identity)
-	message.Body = &pb.Event_DiagnosticsStatusNotification{
-		DiagnosticsStatusNotification: &pb.DiagnosticsStatusNotification{
-			Status: pbconv.ProtoValue[pb.DiagnosticsStatus](
-				event.Request.Status(), diagnosticsStatuses(),
-			),
-		},
-	}
-
-	return message
-}
-
-func firmwareStatus(event chargepoint.FirmwareStatusReported) *pb.Event {
-	message := newMessage(event.Identity)
-	message.Body = &pb.Event_FirmwareStatusNotification{
-		FirmwareStatusNotification: &pb.FirmwareStatusNotification{
-			Status: pbconv.ProtoValue[pb.FirmwareStatus](
-				event.Request.Status(), firmwareStatuses(),
-			),
-		},
-	}
 
 	return message
 }

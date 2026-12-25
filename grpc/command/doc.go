@@ -2,7 +2,9 @@
 // implements the CommandService of
 // [github.com/evcorehq/ocppapi/ocpp16/command]: one RPC per operation that
 // the Central System initiates (OCPP 1.6, chapter 5), except those of the
-// Smart Charging profile.
+// Smart Charging profile, and five of the OCPP 1.6 Security Whitepaper:
+// DeleteCertificate, GetInstalledCertificateIds, GetLog, InstallCertificate
+// and SignedUpdateFirmware.
 //
 // For each RPC the server builds the .req with its ocpp16messages
 // constructor, turns it into an OCPP-J Call with package outbound, and hands
@@ -16,7 +18,7 @@
 // The server answers with these gRPC status codes:
 //
 //   - InvalidArgument: the request breaks a rule of the spec, or names no
-//     station. Nothing was sent.
+//     station, or the Caller returned [ErrInvalidCall]. Nothing was sent.
 //   - Unavailable: the Caller returned [ErrNotConnected]. Nothing was sent,
 //     and nothing is kept for later.
 //   - DeadlineExceeded: the Caller returned [ErrNoAnswer], or ctx ended

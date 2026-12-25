@@ -17,7 +17,10 @@ import (
 	"github.com/evcorehq/ocpp16messages/datatransfer"
 	"github.com/evcorehq/ocpp16messages/diagnosticsstatusnotification"
 	"github.com/evcorehq/ocpp16messages/firmwarestatusnotification"
+	"github.com/evcorehq/ocpp16messages/logstatusnotification"
 	"github.com/evcorehq/ocpp16messages/metervalues"
+	"github.com/evcorehq/ocpp16messages/securityeventnotification"
+	"github.com/evcorehq/ocpp16messages/signedfirmwarestatusnotification"
 	"github.com/evcorehq/ocpp16messages/starttransaction"
 	"github.com/evcorehq/ocpp16messages/statusnotification"
 	"github.com/evcorehq/ocpp16messages/stoptransaction"
@@ -223,6 +226,48 @@ func progressCases(t *testing.T) []eventCase {
 	}
 }
 
+func securityCases(t *testing.T) []eventCase {
+	t.Helper()
+
+	return []eventCase{
+		{
+			name: "security event",
+			event: chargepoint.SecurityEventReported{
+				Identity: identity,
+				Request: message[securityeventnotification.Req](
+					t, `{"type":"TamperDetectionActivated",
+					"timestamp":"2026-12-21T10:00:00Z","techInfo":"door"}`,
+				),
+			},
+			want: `{"securityEventNotification":{
+				"type":"TamperDetectionActivated",
+				"timestamp":"2026-12-21T10:00:00Z","techInfo":"door"}}`,
+		},
+		{
+			name: "log status",
+			event: chargepoint.LogStatusReported{
+				Identity: identity,
+				Request: message[logstatusnotification.Req](
+					t, `{"status":"Uploaded","requestId":5}`,
+				),
+			},
+			want: `{"logStatusNotification":{"requestId":5,
+				"status":"UPLOAD_LOG_STATUS_ENUM_TYPE_UPLOADED"}}`,
+		},
+		{
+			name: "signed firmware status",
+			event: chargepoint.SignedFirmwareStatusReported{
+				Identity: identity,
+				Request: message[signedfirmwarestatusnotification.Req](
+					t, `{"status":"SignatureVerified"}`,
+				),
+			},
+			want: `{"signedFirmwareStatusNotification":{
+				"status":"FIRMWARE_STATUS_ENUM_TYPE_SIGNATURE_VERIFIED"}}`,
+		},
+	}
+}
+
 func startCases(t *testing.T) []eventCase {
 	t.Helper()
 
@@ -335,7 +380,7 @@ func TestNewEvent(t *testing.T) {
 
 	for _, test := range slices.Concat(
 		connectionCases(), bootCases(t), reportCases(t),
-		progressCases(t), startCases(t), stopCases(t),
+		progressCases(t), securityCases(t), startCases(t), stopCases(t),
 	) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()

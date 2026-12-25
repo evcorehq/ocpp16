@@ -4,7 +4,9 @@
 // 2) holds eight: Authorize, BootNotification, DataTransfer, Heartbeat,
 // MeterValues, StartTransaction, StatusNotification and StopTransaction. The
 // Firmware Management profile holds DiagnosticsStatusNotification and
-// FirmwareStatusNotification.
+// FirmwareStatusNotification. The OCPP 1.6 Security Whitepaper adds
+// LogStatusNotification, SecurityEventNotification and
+// SignedFirmwareStatusNotification.
 //
 // [Dispatcher.HandleCall] takes one OCPP-J Call of a Charge Point and
 // returns the message that answers it: a CallResult with the .conf of the
@@ -19,8 +21,9 @@
 // A CallError answers a Call that the Central System cannot handle (OCPP-J
 // 1.6, section 4.2.3, Table 7; errata v1.0, item 3.2):
 //
-//   - An Action that is not one of the 28 Actions of OCPP 1.6:
-//     NotImplemented, "Requested Action is not known by receiver".
+//   - An Action that is not one of the 28 Actions of OCPP 1.6 or of the 11 of
+//     the Security Whitepaper: NotImplemented, "Requested Action is not
+//     known by receiver".
 //   - An Action of OCPP 1.6 that the Central System initiates: NotSupported,
 //     "Requested Action is recognized but not supported by the receiver".
 //   - A Payload that breaks a rule: the ErrorCode that ocpp16j names for the
