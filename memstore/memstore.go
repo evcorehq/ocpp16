@@ -1,6 +1,7 @@
 package memstore
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -155,6 +156,34 @@ func (s *Store) Transaction(
 	}
 
 	return found, nil
+}
+
+// Transactions returns the transactions of the Charge Point, the highest
+// transactionId first, and no more than limit. It starts below the
+// transactionId before, or with the highest one when before is nil.
+func (s *Store) Transactions(
+	_ context.Context,
+	chargePoint chargepoint.Identity,
+	before *types.Integer,
+	limit int,
+) ([]transaction.Transaction, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	var found []transaction.Transaction
+
+	for key, saved := range s.transactions {
+		if key.chargePoint == keyOf(chargePoint) &&
+			(before == nil || key.transactionId < before.Value()) {
+			found = append(found, saved)
+		}
+	}
+
+	slices.SortFunc(found, func(a, b transaction.Transaction) int {
+		return cmp.Compare(b.TransactionId().Value(), a.TransactionId().Value())
+	})
+
+	return found[:min(limit, len(found))], nil
 }
 
 // SaveTransaction saves the transaction and adds its events to the outbox.

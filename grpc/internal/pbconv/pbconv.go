@@ -169,13 +169,18 @@ func MeterValues(values []types.MeterValue) []*pb.MeterValue {
 	out := make([]*pb.MeterValue, len(values))
 
 	for i, value := range values {
-		out[i] = &pb.MeterValue{
-			Timestamp:    Timestamp(value.Timestamp()),
-			SampledValue: sampledValues(value.SampledValue()),
-		}
+		out[i] = MeterValue(value)
 	}
 
 	return out
+}
+
+// MeterValue returns the proto form of a MeterValue (section 7.33).
+func MeterValue(value types.MeterValue) *pb.MeterValue {
+	return &pb.MeterValue{
+		Timestamp:    Timestamp(value.Timestamp()),
+		SampledValue: sampledValues(value.SampledValue()),
+	}
 }
 
 // sampledValues returns the proto form of sampled values (section 7.43).

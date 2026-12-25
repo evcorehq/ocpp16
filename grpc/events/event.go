@@ -136,21 +136,9 @@ func bootNotification(event chargepoint.Booted) *pb.Event {
 }
 
 func statusNotification(event chargepoint.StatusReported) *pb.Event {
-	request := event.Request
-
 	message := newMessage(event.Identity)
 	message.Body = &pb.Event_StatusNotification{
-		StatusNotification: &pb.StatusNotification{
-			ConnectorId: request.ConnectorId().Value(),
-			ErrorCode:   pbconv.ChargePointErrorCode(request.ErrorCode()),
-			Info:        pbconv.OptionalText(request.Info()),
-			Status:      pbconv.ChargePointStatus(request.Status()),
-			Timestamp:   pbconv.OptionalTimestamp(request.Timestamp()),
-			VendorId:    pbconv.OptionalText(request.VendorId()),
-			VendorErrorCode: pbconv.OptionalText(
-				request.VendorErrorCode(),
-			),
-		},
+		StatusNotification: pbconv.StatusNotification(event.Request),
 	}
 
 	return message
@@ -184,20 +172,11 @@ func dataTransfer(event chargepoint.DataTransferred) *pb.Event {
 }
 
 func startTransaction(event transaction.Started) *pb.Event {
-	request := event.Request
-	info := event.Response.IdTagInfo()
-
 	message := newMessage(event.ChargePoint)
 	message.Body = &pb.Event_StartTransaction{
-		StartTransaction: &pb.StartTransaction{
-			ConnectorId:   request.ConnectorId().Value(),
-			IdTag:         pbconv.IdTag(request.IdTag()),
-			MeterStart:    request.MeterStart().Value(),
-			ReservationId: pbconv.OptionalInt32(request.ReservationId()),
-			Timestamp:     pbconv.Timestamp(request.Timestamp()),
-			TransactionId: event.TransactionId.Value(),
-			IdTagInfo:     pbconv.IdTagInfoProto(&info),
-		},
+		StartTransaction: pbconv.StartTransaction(
+			event.Request, event.Response,
+		),
 	}
 
 	return message
@@ -206,17 +185,10 @@ func startTransaction(event transaction.Started) *pb.Event {
 func stopTransaction(event transaction.Stopped) *pb.Event {
 	request := event.Request
 
-	var idTag *string
-
-	if token := request.IdTag(); token != nil {
-		tag := pbconv.IdTag(*token)
-		idTag = &tag
-	}
-
 	message := newMessage(event.ChargePoint)
 	message.Body = &pb.Event_StopTransaction{
 		StopTransaction: &pb.StopTransaction{
-			IdTag:           idTag,
+			IdTag:           pbconv.OptionalIdTag(request.IdTag()),
 			MeterStop:       request.MeterStop().Value(),
 			Timestamp:       pbconv.Timestamp(request.Timestamp()),
 			TransactionId:   request.TransactionId().Value(),
