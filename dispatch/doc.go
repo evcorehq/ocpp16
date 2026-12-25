@@ -5,7 +5,7 @@
 // MeterValues, StartTransaction, StatusNotification and StopTransaction. The
 // Firmware Management profile holds DiagnosticsStatusNotification and
 // FirmwareStatusNotification. The OCPP 1.6 Security Whitepaper adds
-// LogStatusNotification, SecurityEventNotification and
+// LogStatusNotification, SecurityEventNotification, SignCertificate and
 // SignedFirmwareStatusNotification.
 //
 // [Dispatcher.HandleCall] takes one OCPP-J Call of a Charge Point and
@@ -46,6 +46,8 @@
 //   - StartTransaction and StopTransaction: CALLERROR InternalError. The
 //     Charge Point retries a transaction message (OCPP 1.6, section 3.7.1).
 //   - Authorize and DataTransfer: CALLERROR InternalError.
+//   - SignCertificate: status Rejected (OCPP 1.6 Security Whitepaper,
+//     A02.FR.12).
 //
 // One case is not a fallback: with no Decider set, the Central System
 // implements no vendorId, so DataTransfer gets status UnknownVendorId, as

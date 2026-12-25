@@ -19,6 +19,7 @@ import (
 	"github.com/evcorehq/ocpp16messages/authorize"
 	"github.com/evcorehq/ocpp16messages/bootnotification"
 	"github.com/evcorehq/ocpp16messages/datatransfer"
+	"github.com/evcorehq/ocpp16messages/signcertificate"
 	"github.com/evcorehq/ocpp16messages/starttransaction"
 	"github.com/evcorehq/ocpp16messages/stoptransaction"
 	types "github.com/evcorehq/ocpp16types"
@@ -142,6 +143,21 @@ func (f fakeDecider) DataTransfer(
 	return datatransfer.NewConf(datatransfer.ConfFields{
 		Status: types.DataTransferStatusUnknownVendorId,
 		Data:   nil,
+	})
+}
+
+func (f fakeDecider) SignCertificate(
+	ctx context.Context,
+	_ chargepoint.Identity,
+	_ signcertificate.Req,
+) (signcertificate.Conf, error) {
+	err := f.answer(ctx)
+	if err != nil {
+		return signcertificate.Conf{}, err
+	}
+
+	return signcertificate.NewConf(signcertificate.ConfFields{
+		Status: types.GenericStatusEnumTypeAccepted,
 	})
 }
 

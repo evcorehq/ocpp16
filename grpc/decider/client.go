@@ -12,6 +12,7 @@ import (
 	"github.com/evcorehq/ocpp16messages/authorize"
 	"github.com/evcorehq/ocpp16messages/bootnotification"
 	"github.com/evcorehq/ocpp16messages/datatransfer"
+	"github.com/evcorehq/ocpp16messages/signcertificate"
 	"github.com/evcorehq/ocpp16messages/starttransaction"
 	"github.com/evcorehq/ocpp16messages/stoptransaction"
 	types "github.com/evcorehq/ocpp16types"
@@ -234,6 +235,50 @@ func (c *Client) DataTransfer(
 	}
 
 	return conf, nil
+}
+
+// SignCertificate asks the CSMS whether it can get the Certificate Signing
+// Request of the Charge Point signed (OCPP 1.6 Security Whitepaper, use
+// cases A02 and A03). The csr passes through untouched.
+func (c *Client) SignCertificate(
+	ctx context.Context,
+	chargePoint chargepoint.Identity,
+	request signcertificate.Req,
+) (signcertificate.Conf, error) {
+	const operation = "SignCertificate"
+
+	answer, err := c.service.SignCertificate(ctx, &pb.SignCertificateRequest{
+		StationId: string(chargePoint),
+		Csr:       request.Csr(),
+	})
+	if err != nil {
+		return signcertificate.Conf{}, failed(operation, err)
+	}
+
+	status, err := pbconv.SpecValue(
+		"status", answer.GetStatus(), genericStatuses(),
+	)
+	if err != nil {
+		return signcertificate.Conf{}, invalid(operation, err)
+	}
+
+	conf, err := signcertificate.NewConf(
+		signcertificate.ConfFields{Status: status},
+	)
+	if err != nil {
+		return signcertificate.Conf{}, invalid(operation, err)
+	}
+
+	return conf, nil
+}
+
+// genericStatuses lists GenericStatusEnumType (OCPP 1.6 Security Whitepaper,
+// section 6.10), in the spec's order: the order of the ocppapi enum.
+func genericStatuses() []types.GenericStatusEnumType {
+	return []types.GenericStatusEnumType{
+		types.GenericStatusEnumTypeAccepted,
+		types.GenericStatusEnumTypeRejected,
+	}
 }
 
 // bootNotificationConf builds BootNotification.conf from the CSMS's answer

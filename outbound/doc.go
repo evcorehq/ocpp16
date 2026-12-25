@@ -15,11 +15,10 @@
 //     SetChargingProfile.
 //   - Remote Trigger: TriggerMessage.
 //
-// It also holds five operations of the OCPP 1.6 Security Whitepaper:
-// DeleteCertificate, GetInstalledCertificateIds, GetLog, InstallCertificate
-// and SignedUpdateFirmware.
-//
-// CertificateSigned and ExtendedTriggerMessage are not here yet.
+// It also holds the seven operations of the OCPP 1.6 Security Whitepaper:
+// CertificateSigned, DeleteCertificate, ExtendedTriggerMessage,
+// GetInstalledCertificateIds, GetLog, InstallCertificate and
+// SignedUpdateFirmware.
 //
 // The caller builds the request with its constructor in
 // github.com/evcorehq/ocpp16messages, and [NewCall] turns it into an OCPP-J

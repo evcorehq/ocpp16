@@ -8,12 +8,14 @@ import (
 
 	"github.com/evcorehq/ocpp16j"
 	"github.com/evcorehq/ocpp16messages/cancelreservation"
+	"github.com/evcorehq/ocpp16messages/certificatesigned"
 	"github.com/evcorehq/ocpp16messages/changeavailability"
 	"github.com/evcorehq/ocpp16messages/changeconfiguration"
 	"github.com/evcorehq/ocpp16messages/clearcache"
 	"github.com/evcorehq/ocpp16messages/clearchargingprofile"
 	"github.com/evcorehq/ocpp16messages/datatransfer"
 	"github.com/evcorehq/ocpp16messages/deletecertificate"
+	"github.com/evcorehq/ocpp16messages/extendedtriggermessage"
 	"github.com/evcorehq/ocpp16messages/getcompositeschedule"
 	"github.com/evcorehq/ocpp16messages/getconfiguration"
 	"github.com/evcorehq/ocpp16messages/getdiagnostics"
@@ -42,7 +44,6 @@ var ErrUnsupportedAction = errors.New(
 
 // Request is the request of an operation that the Central System initiates
 // (OCPP 1.6, chapter 5, and the OCPP 1.6 Security Whitepaper).
-// CertificateSigned and ExtendedTriggerMessage are not here yet.
 type Request interface {
 	cancelreservation.Req |
 		changeavailability.Req |
@@ -63,7 +64,9 @@ type Request interface {
 		triggermessage.Req |
 		unlockconnector.Req |
 		updatefirmware.Req |
+		certificatesigned.Req |
 		deletecertificate.Req |
+		extendedtriggermessage.Req |
 		getinstalledcertificateids.Req |
 		getlog.Req |
 		installcertificate.Req |
@@ -200,8 +203,14 @@ func chapterOperations() []operation {
 // Whitepaper.
 func securityOperations() []operation {
 	return []operation{
+		op[certificatesigned.Req, certificatesigned.Conf](
+			ocpp16j.ActionCertificateSigned,
+		),
 		op[deletecertificate.Req, deletecertificate.Conf](
 			ocpp16j.ActionDeleteCertificate,
+		),
+		op[extendedtriggermessage.Req, extendedtriggermessage.Conf](
+			ocpp16j.ActionExtendedTriggerMessage,
 		),
 		op[getinstalledcertificateids.Req, getinstalledcertificateids.Conf](
 			ocpp16j.ActionGetInstalledCertificateIds,

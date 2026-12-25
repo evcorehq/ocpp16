@@ -31,3 +31,34 @@ func TestHandleCall_SecurityReports(t *testing.T) {
 		"ChargePointLogStatusReported",
 		"ChargePointSignedFirmwareStatusReported")
 }
+
+// The CSMS answers a SignCertificate.req. When it gives no answer, or there
+// is no CSMS, the Central System cannot get the certificate signed and
+// answers Rejected (OCPP 1.6 Security Whitepaper, A02.FR.12). Nothing is
+// saved.
+func TestHandleCall_SignCertificate(t *testing.T) {
+	t.Parallel()
+
+	const rejected = `[3,"19223201",{"status":"Rejected"}]`
+
+	for name, test := range map[string]struct {
+		decider *fakeDecider
+		want    string
+	}{
+		"answer": {answering(), `[3,"19223201",{"status":"Accepted"}]`},
+		"no answer": {
+			&fakeDecider{err: errNoAnswer, block: false}, rejected,
+		},
+		"no Decider": {nil, rejected},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			store := memstore.New()
+
+			mustHandle(t, newDispatcher(store, test.decider),
+				ocpp16j.ActionSignCertificate, `{"csr":"PEM"}`, test.want)
+			checkEvents(t, store)
+		})
+	}
+}

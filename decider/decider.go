@@ -7,6 +7,7 @@ import (
 	"github.com/evcorehq/ocpp16messages/authorize"
 	"github.com/evcorehq/ocpp16messages/bootnotification"
 	"github.com/evcorehq/ocpp16messages/datatransfer"
+	"github.com/evcorehq/ocpp16messages/signcertificate"
 	"github.com/evcorehq/ocpp16messages/starttransaction"
 	"github.com/evcorehq/ocpp16messages/stoptransaction"
 	types "github.com/evcorehq/ocpp16types"
@@ -59,4 +60,13 @@ type Decider interface {
 		chargePoint chargepoint.Identity,
 		request datatransfer.Req,
 	) (datatransfer.Conf, error)
+	// SignCertificate answers a SignCertificate.req: can the CSMS get the
+	// Certificate Signing Request signed (OCPP 1.6 Security Whitepaper, use
+	// cases A02 and A03). The CSMS answers at once, and sends the signed
+	// certificate later with CertificateSigned (A02.FR.04).
+	SignCertificate(
+		ctx context.Context,
+		chargePoint chargepoint.Identity,
+		request signcertificate.Req,
+	) (signcertificate.Conf, error)
 }
