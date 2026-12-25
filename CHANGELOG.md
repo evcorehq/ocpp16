@@ -43,6 +43,11 @@ with the section names of Conventional Changelog. The project follows
 
 ### Features
 
+- `chargepoint.CallRefused`: the event of a Call that got a CallError because
+  its Payload breaks a rule or its Action has no handler. It keeps the Payload,
+  so the CSMS can find what a discarded StopTransaction.req reported. The
+  Dispatcher saves it, and the Events API sends it as `CallRefused`. The
+  Dispatcher now needs its store for these Calls too.
 - Certificate renewal (OCPP 1.6 Security Whitepaper, use cases A02 and A03).
   Packages `outbound` and `grpc/command`: CertificateSigned and
   ExtendedTriggerMessage. Package `dispatch` answers SignCertificate with the

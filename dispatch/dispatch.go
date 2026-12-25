@@ -94,7 +94,8 @@ type handler func(
 // The message is always set. When the answer is a CallError because the
 // Central System failed, such as a fault of the store, the error tells the
 // caller why, so that it can log it. A CallError for a fault of the Charge
-// Point, such as a Payload that breaks a rule, comes with a nil error.
+// Point, such as a Payload that breaks a rule, comes with a nil error. The
+// store then has a [chargepoint.CallRefused] event with the Payload.
 //
 //nolint:ireturn // The answer is a CallResult or a CallError.
 func (d *Dispatcher) HandleCall(
@@ -104,12 +105,12 @@ func (d *Dispatcher) HandleCall(
 ) (ocpp16j.Message, error) {
 	handle, known := handlers()[call.Action()]
 	if !known {
-		return refuseAction(call)
+		return d.refuseAction(ctx, identity, call)
 	}
 
 	payload, err := handle(ctx, d, identity, call.Payload())
 	if err != nil {
-		return refuse(call.UniqueId(), err)
+		return d.refuse(ctx, identity, call, err)
 	}
 
 	result, err := ocpp16j.NewCallResult(call.UniqueId(), payload)
@@ -143,18 +144,20 @@ func handlers() map[ocpp16j.Action]handler {
 
 // refuseAction answers a Call whose Action has no handler (OCPP-J 1.6,
 // Table 7).
-func refuseAction(call ocpp16j.Call) (ocpp16j.CallError, error) {
+func (d *Dispatcher) refuseAction(
+	ctx context.Context,
+	identity chargepoint.Identity,
+	call ocpp16j.Call,
+) (ocpp16j.CallError, error) {
 	if !call.Action().IsValid() {
-		return newCallError(
-			call.UniqueId(),
-			ocpp16j.ErrorCodeNotImplemented,
+		return d.reject(
+			ctx, identity, call, ocpp16j.ErrorCodeNotImplemented,
 			"Requested Action is not known by receiver",
 		)
 	}
 
-	return newCallError(
-		call.UniqueId(),
-		ocpp16j.ErrorCodeNotSupported,
+	return d.reject(
+		ctx, identity, call, ocpp16j.ErrorCodeNotSupported,
 		"Requested Action is recognized but not supported by the receiver",
 	)
 }
@@ -162,16 +165,46 @@ func refuseAction(call ocpp16j.Call) (ocpp16j.CallError, error) {
 // refuse answers a Call whose handler failed. A Payload that breaks a rule
 // gets the ErrorCode that ocpp16j names for its first fault. Any other
 // fault is an InternalError of the Central System, and refuse returns it.
-func refuse(
-	uniqueId ocpp16j.UniqueId,
+func (d *Dispatcher) refuse(
+	ctx context.Context,
+	identity chargepoint.Identity,
+	call ocpp16j.Call,
 	err error,
 ) (ocpp16j.CallError, error) {
 	payloadErr, ok := errors.AsType[*ocpp16j.PayloadError](err)
 	if !ok {
-		return internalError(uniqueId, err)
+		return internalError(call.UniqueId(), err)
 	}
 
-	return newCallError(uniqueId, payloadErr.ErrorCode, payloadErr.Error())
+	return d.reject(
+		ctx, identity, call, payloadErr.ErrorCode, payloadErr.Error(),
+	)
+}
+
+// reject answers a Call with the given code and description, and saves the
+// [chargepoint.CallRefused] event. When the event cannot be saved, the answer
+// is an InternalError, as for each fault of the store: a report that is lost
+// is never acknowledged.
+func (d *Dispatcher) reject(
+	ctx context.Context,
+	identity chargepoint.Identity,
+	call ocpp16j.Call,
+	code ocpp16j.ErrorCode,
+	description string,
+) (ocpp16j.CallError, error) {
+	err := d.recordReport(ctx, identity, chargepoint.CallRefused{
+		Identity:         identity,
+		Action:           call.Action().String(),
+		UniqueId:         call.UniqueId().String(),
+		ErrorCode:        code.String(),
+		ErrorDescription: description,
+		Payload:          call.Payload(),
+	})
+	if err != nil {
+		return internalError(call.UniqueId(), err)
+	}
+
+	return newCallError(call.UniqueId(), code, description)
 }
 
 // internalError answers with CALLERROR InternalError and returns err, the

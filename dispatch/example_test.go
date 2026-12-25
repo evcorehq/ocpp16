@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	"github.com/evcorehq/ocpp16/dispatch"
+	"github.com/evcorehq/ocpp16/memstore"
 	"github.com/evcorehq/ocpp16j"
 )
 
@@ -15,9 +16,9 @@ import (
 // its current time (OCPP 1.6, section 4.6). An Action that the receiver does
 // not know gets CALLERROR NotImplemented (OCPP-J 1.6, Table 7).
 func ExampleDispatcher_HandleCall() {
-	// An embedder sets a store and a Decider. Heartbeat needs neither.
+	// An embedder also sets a Decider. Heartbeat needs none.
 	dispatcher := dispatch.New(dispatch.Config{
-		Store:   nil,
+		Store:   memstore.New(),
 		Decider: nil,
 		Now:     fixedNow,
 	})

@@ -490,6 +490,78 @@ func TestHandleCall_StoreFault(t *testing.T) {
 	isInternalError(t, answer)
 }
 
+// A refused Call leaves an event with the Payload as the Charge Point sent it,
+// so a StopTransaction.req that the Charge Point discards is not lost (OCPP
+// 1.6, section 3.7.1; OCPP-J 1.6 errata v1.0, item 3.1).
+func TestHandleCall_CallRefused(t *testing.T) {
+	t.Parallel()
+
+	const extraField = `{"transactionId":1,"meterStop":10,` +
+		`"timestamp":"2026-12-21T11:00:00Z","vendorNote":"x"}`
+
+	for name, test := range map[string]struct {
+		action  ocpp16j.Action
+		payload string
+		code    ocpp16j.ErrorCode
+		// fault is a part of the ErrorDescription.
+		fault string
+	}{
+		"payload breaks a rule": {
+			ocpp16j.ActionStopTransaction, extraField,
+			ocpp16j.ErrorCodeFormationViolation, "vendorNote",
+		},
+		"unknown Action": {
+			"FooBar", `{"a":1}`,
+			ocpp16j.ErrorCodeNotImplemented, "not known",
+		},
+		"Action of the Central System": {
+			ocpp16j.ActionReset, `{"type":"Hard"}`,
+			ocpp16j.ErrorCodeNotSupported, "not supported",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			store := memstore.New()
+
+			answer, err := handle(
+				t, newDispatcher(store, answering()), test.action, test.payload,
+			)
+			if err != nil || !strings.Contains(answer, test.code.String()) {
+				t.Errorf("answer %s, %v; want %s", answer, err, test.code)
+			}
+
+			checkEvents(t, store, "ChargePointCallRefused")
+
+			got, ok := store.Events()[0].Event.(chargepoint.CallRefused)
+			if !ok || got.Identity != chargePointId ||
+				got.Action != test.action.String() ||
+				got.ErrorCode != test.code.String() ||
+				!strings.Contains(got.ErrorDescription, test.fault) ||
+				!strings.Contains(answer, got.UniqueId) ||
+				string(got.Payload) != test.payload {
+				t.Errorf("event %+v", got)
+			}
+		})
+	}
+}
+
+// A refused Call whose event cannot be saved gets InternalError.
+func TestHandleCall_CallRefusedStoreFault(t *testing.T) {
+	t.Parallel()
+
+	answer, err := newDispatcher(
+		failingStore{Store: memstore.New()}, answering(),
+	).HandleCall(
+		context.Background(), chargePointId, stationCall(t, "FooBar", `{}`),
+	)
+	if !errors.Is(err, errStore) {
+		t.Errorf("err = %v, want errStore", err)
+	}
+
+	isInternalError(t, answer)
+}
+
 // FuzzHandleCall sends any Payload under any Action. The Dispatcher never
 // panics and always answers the Call with its UniqueId.
 func FuzzHandleCall(f *testing.F) {

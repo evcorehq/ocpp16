@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/evcorehq/ocpp16/dispatch"
+	"github.com/evcorehq/ocpp16/memstore"
 	"github.com/evcorehq/ocpp16j"
 )
 
@@ -56,11 +57,10 @@ func wire(t *testing.T, message ocpp16j.Message) string {
 	return string(text)
 }
 
-// withoutStore returns a Dispatcher without store or Decider. It answers
-// every Call that needs neither.
-func withoutStore() *dispatch.Dispatcher {
+// withoutDecider returns a Dispatcher with an empty store and no Decider.
+func withoutDecider() *dispatch.Dispatcher {
 	return dispatch.New(dispatch.Config{
-		Store:   nil,
+		Store:   memstore.New(),
 		Decider: nil,
 		Now:     fixedNow,
 	})
@@ -160,7 +160,7 @@ func TestHandleCall_Payload(t *testing.T) {
 func TestHandleCall_Heartbeat(t *testing.T) {
 	t.Parallel()
 
-	answer, err := withoutStore().HandleCall(
+	answer, err := withoutDecider().HandleCall(
 		context.Background(),
 		station, newCall(t, ocpp16j.ActionHeartbeat, `{}`),
 	)
@@ -179,7 +179,7 @@ func TestHandleCall_Heartbeat(t *testing.T) {
 func TestHandleCall_NoDecider(t *testing.T) {
 	t.Parallel()
 
-	answer, err := withoutStore().HandleCall(
+	answer, err := withoutDecider().HandleCall(
 		context.Background(), station,
 		newCall(t, ocpp16j.ActionAuthorize, `{"idTag":"B4A63CDF"}`),
 	)
@@ -198,12 +198,12 @@ const (
 	noFault = "err = %v, want nil"
 )
 
-// checkAnswer checks that the Dispatcher without store answers call with
+// checkAnswer checks that the Dispatcher without Decider answers call with
 // want, and reports no fault of its own.
 func checkAnswer(t *testing.T, call ocpp16j.Call, want string) {
 	t.Helper()
 
-	answer, err := withoutStore().HandleCall(
+	answer, err := withoutDecider().HandleCall(
 		context.Background(), station, call,
 	)
 	if err != nil {
@@ -225,7 +225,7 @@ func checkErrorCode(
 ) {
 	t.Helper()
 
-	answer, err := withoutStore().HandleCall(
+	answer, err := withoutDecider().HandleCall(
 		context.Background(), station, call,
 	)
 	if err != nil {

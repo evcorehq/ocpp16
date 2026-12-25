@@ -33,6 +33,10 @@
 //     fault of the store: InternalError, "An internal error occurred and the
 //     receiver was not able to process the requested Action successfully".
 //
+// The Charge Point can discard a message that gets a CallError. So for the first
+// three, the Dispatcher saves a [chargepoint.CallRefused] event with the
+// Payload, and the CSMS can still find what the message reported.
+//
 // # The Decider fallback
 //
 // When the Decider gives no answer within [DeciderTimeout], or no Decider is
