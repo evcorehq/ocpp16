@@ -10,6 +10,8 @@ with the section names of Conventional Changelog. The project follows
 
 ### ⚠ BREAKING CHANGES
 
+- `session.Config` has a new field, `Answered`. Code that sets every field
+  must add it; nil keeps the old behaviour.
 - `store.ChargePoints.SaveChargePoint` and
   `store.Transactions.SaveTransaction` take `events.Record` values: each
   event with the time the Central System received its message.
@@ -41,6 +43,23 @@ with the section names of Conventional Changelog. The project follows
 
 ### Features
 
+- The messages of the OCPP 1.6 Security Whitepaper for security profiles 1
+  and 2. Packages `outbound` and `grpc/command`: DeleteCertificate,
+  GetInstalledCertificateIds, GetLog, InstallCertificate and
+  SignedUpdateFirmware. Package `dispatch` answers LogStatusNotification,
+  SecurityEventNotification and SignedFirmwareStatusNotification, and saves
+  each one as an event that `grpc/events` sends to the CSMS.
+- Package `credentials`: follows the changes of AuthorizationKey and
+  SecurityProfile that the Central System makes with ChangeConfiguration
+  (use cases A01 and A05). It stores a change before it sends it, and ends
+  it with the answer, so a lost answer does not lock a Charge Point out.
+- `session.Config.Answered` sees each answer to a CALL of the Central System
+  before the session is saved.
+- `command.ErrInvalidCall`: a `Caller` refuses a value in a Call, and the
+  Command server answers InvalidArgument.
+- Package `session` answers a malformed CALL with CALLERROR
+  FormationViolation when its UniqueId can be read (OCPP-J 1.6, section
+  4.2.3).
 - Packages `outbound` and `grpc/command`: CancelReservation,
   GetDiagnostics, GetLocalListVersion, ReserveNow, SendLocalList,
   TriggerMessage and UpdateFirmware. Every operation of chapter 5 is there
