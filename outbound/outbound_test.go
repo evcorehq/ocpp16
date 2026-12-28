@@ -294,6 +294,113 @@ func TestNewCall_ZeroRequest(t *testing.T) {
 	}
 }
 
+// The rules for the connector and the transaction of a charging profile
+// (sections 3.13.1 and 5.16). A RemoteStartTransaction.req has no transactionId
+// yet (section 5.16.2).
+func TestNewCall_ChargingProfileRules(t *testing.T) {
+	t.Parallel()
+
+	const (
+		maxProfile = "ChargePointMaxProfile"
+		txProfile  = "TxProfile"
+		inTx       = `"transactionId":42,`
+		noTx       = ""
+		station    = "0"
+		connector  = "1"
+	)
+
+	tests := map[string]struct {
+		send func(t *testing.T, payload string) error
+		text string
+		want error
+	}{
+		"ChargePointMaxProfile on connector 0": {
+			newCallError[setchargingprofile.Req],
+			profileOn(station, maxProfile, noTx), nil,
+		},
+		"ChargePointMaxProfile on connector 1": {
+			newCallError[setchargingprofile.Req],
+			profileOn(connector, maxProfile, noTx), outbound.ErrInvalidRequest,
+		},
+		"TxDefaultProfile on connector 0": {
+			newCallError[setchargingprofile.Req],
+			profileOn(station, "TxDefaultProfile", noTx), nil,
+		},
+		"TxProfile on connector 1": {
+			newCallError[setchargingprofile.Req],
+			profileOn(connector, txProfile, inTx), nil,
+		},
+		"TxProfile on connector 0": {
+			newCallError[setchargingprofile.Req],
+			profileOn(station, txProfile, inTx), outbound.ErrInvalidRequest,
+		},
+		"TxProfile without transactionId": {
+			newCallError[setchargingprofile.Req],
+			profileOn(connector, txProfile, noTx), outbound.ErrInvalidRequest,
+		},
+		"RemoteStartTransaction without transactionId": {
+			newCallError[remotestarttransaction.Req],
+			startWith(noTx), nil,
+		},
+		"RemoteStartTransaction with transactionId": {
+			newCallError[remotestarttransaction.Req],
+			startWith(inTx), outbound.ErrInvalidRequest,
+		},
+	}
+
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			err := test.send(t, test.text)
+			if !errors.Is(err, test.want) {
+				t.Errorf("got %v, want %v", err, test.want)
+			}
+		})
+	}
+}
+
+// newCallError reads payload as the request R, and returns the error of
+// NewCall.
+func newCallError[R outbound.Request](t *testing.T, payload string) error {
+	t.Helper()
+
+	request, err := ocpp16j.DecodePayload[R](json.RawMessage(payload))
+	if err != nil {
+		t.Fatalf("DecodePayload: %v", err)
+	}
+
+	uniqueId, err := ocpp16j.NewUniqueId(messageId)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = outbound.NewCall(uniqueId, request)
+
+	return err //nolint:wrapcheck // the test checks it
+}
+
+// profileOn returns a SetChargingProfile.req. transaction is the field
+// transactionId, or empty.
+func profileOn(connector, purpose, transaction string) string {
+	return `{"connectorId":` + connector + `,"csChargingProfiles":` +
+		chargingProfile(purpose, transaction) + `}`
+}
+
+// startWith returns a RemoteStartTransaction.req with a TxProfile.
+func startWith(transaction string) string {
+	return `{"connectorId":1,"idTag":"B4A63CDF","chargingProfile":` +
+		chargingProfile("TxProfile", transaction) + `}`
+}
+
+func chargingProfile(purpose, transaction string) string {
+	return `{"chargingProfileId":1,` + transaction + `"stackLevel":0,` +
+		`"chargingProfilePurpose":"` + purpose + `",` +
+		`"chargingProfileKind":"Relative","chargingSchedule":` +
+		`{"chargingRateUnit":"A","chargingSchedulePeriod":` +
+		`[{"startPeriod":0,"limit":16.5}]}}`
+}
+
 // The CALLRESULT carries no Action (OCPP-J 1.6, section 4.2.2), so the
 // caller names it, and DecodeConf reads the .conf of that Action.
 func TestDecodeConf_CoreOperations(t *testing.T) {

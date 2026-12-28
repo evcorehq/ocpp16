@@ -15,8 +15,8 @@ in evcorehq/ocpp).
 
 Proposal: a save writes the aggregate and its events in one atomic step. The
 events go to an outbox, and package events carries them out of the engine. This
-is the write side of CQRS. The Data API (package grpc/data) reads through a port
-of its own.
+is the write side of CQRS. The Data API of evcorehq/ocpp reads through a port of
+its own.
 
 ## Example
 

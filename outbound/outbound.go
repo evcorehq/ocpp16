@@ -80,6 +80,10 @@ type Request interface {
 // A request built with its constructor always encodes. NewCall returns the
 // error of [ocpp16j.EncodePayload] only for a value that no constructor
 // returns, such as the zero value of reset.Req.
+//
+// It returns an error that wraps [ErrInvalidRequest] for a charging profile on
+// the wrong connector, or with the wrong transactionId (OCPP 1.6, sections
+// 3.13.1 and 5.16).
 func NewCall[R Request](
 	uniqueId ocpp16j.UniqueId,
 	request R,
@@ -87,6 +91,11 @@ func NewCall[R Request](
 	payload, err := ocpp16j.EncodePayload(request)
 	if err != nil {
 		return ocpp16j.Call{}, fmt.Errorf("outbound: encode request: %w", err)
+	}
+
+	err = checkRequest(request)
+	if err != nil {
+		return ocpp16j.Call{}, err
 	}
 
 	action, ok := actionOf(any(request))

@@ -47,13 +47,6 @@
 //     (chapter 4), with the CallError of OCPP-J 1.6 and the
 //     Decider fallback.
 //   - memstore: an in-memory store, for tests and embedders.
-//   - grpc/decider: the Decider client. It implements the decider port by
-//     calling the DeciderService of the CSMS over gRPC.
-//   - grpc/command: the Command server. It sends each command of the
-//     CommandService to the Charge Point through a Caller.
-//   - grpc/events: the Events server. It streams what the Charge Points
-//     reported.
-//   - grpc/data: the gRPC server of the Data API, empty until it is built.
 //
 // The module holds no SQL. The core of the evcore OCPP engine
 // (github.com/evcorehq/ocpp) owns the one data model that every OCPP

@@ -16,8 +16,6 @@ and any other project can use it on its own. It holds:
 - Its ports: the store, the Decider (business answers from the CSMS) and
   the events.
 - An in-memory store.
-- Sub-packages that an embedder imports only when it needs them: the gRPC
-  servers of the OCPP 1.6 APIs.
 
 It holds nothing else:
 

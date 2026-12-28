@@ -37,6 +37,7 @@ What it does:
 | --- | --- |
 | Decide a business answer, such as whether an idTag may charge | The CSMS, through the Decider port |
 | Store idTags, users, tariffs or billing data | The CSMS |
+| Serve an API to the CSMS over gRPC | `grpc16` of [`ocpp`](https://github.com/evcorehq/ocpp) |
 | Open a WebSocket or hold a connection | [`ocppj-ws`](https://github.com/evcorehq/ocppj-ws) and the gateway |
 | Track a pending CALL or apply a timeout | [`ocppcore`](https://github.com/evcorehq/ocppcore) |
 | Check a rule of a type, a message or OCPP-J | [`ocpp16types`](https://github.com/evcorehq/ocpp16types), [`ocpp16messages`](https://github.com/evcorehq/ocpp16messages), [`ocpp16j`](https://github.com/evcorehq/ocpp16j) |
@@ -76,13 +77,9 @@ go get github.com/evcorehq/ocpp16
 | [`events`](events) | The event type, and the record of a saved event with its time of receipt |
 | [`store`](store) | The repositories of the aggregates, and the transactionId sequence, a port |
 | [`decider`](decider) | The Decider port: business answers from the CSMS |
-| [`outbound`](outbound) | The Calls of the operations that the Central System initiates, and the decoding of their answers |
+| [`outbound`](outbound) | The Calls of the operations that the Central System initiates, with the rules for a charging profile (sections 3.13.1 and 5.16), and the decoding of their answers |
 | [`dispatch`](dispatch) | The answers to the operations that a Charge Point initiates, with the CallError of OCPP-J 1.6 and the Decider fallback |
 | [`memstore`](memstore) | An in-memory store, safe for concurrent use |
-| [`grpc/decider`](grpc/decider) | The Decider client: implements the `decider` port over the DeciderService of the CSMS (gRPC) |
-| [`grpc/command`](grpc/command) | The Command server: serves the CommandService (gRPC), sends each command to the Charge Point through a `Caller` and returns its answer as typed data |
-| [`grpc/events`](grpc/events) | The Events server: serves the EventsService (gRPC), a stream of what the Charge Points reported and of the Calls that got a CallError, from the `Log` port on the outbox of the store; `NewEvent` gives the proto form of a domain event |
-| [`grpc/data`](grpc/data) | The Data server: serves the DataService (gRPC), the last boot, the last status and meter value of each connector, and the transactions, from the `Reader` port |
 | [`credentials`](credentials) | The changes of the password and of the security profile over OCPP: a `Caller` stores each change before it sends it, and `Answered` ends it with the answer; the `Store` port keeps them |
 
 The domain packages (`chargepoint`, `transaction`, `events`) import only the
@@ -131,8 +128,6 @@ The standard library comes first. This module uses only these modules:
 | [`github.com/evcorehq/ocpp16types`](https://github.com/evcorehq/ocpp16types) v1.2.0 | The types of chapter 7 |
 | [`github.com/evcorehq/ocpp16messages`](https://github.com/evcorehq/ocpp16messages) v1.3.0 | The messages of chapter 6 |
 | [`github.com/evcorehq/ocpp16j`](https://github.com/evcorehq/ocpp16j) aa6f7dc | OCPP-J 1.6: the Call, CallResult and CallError of each message, and the strict check of each payload |
-| [`github.com/evcorehq/ocppapi`](https://github.com/evcorehq/ocppapi) | The protos of the Command, Events and Decider APIs, for the adapters under `grpc/` (ADR 0014) |
-| [`google.golang.org/grpc`](https://pkg.go.dev/google.golang.org/grpc), [`google.golang.org/protobuf`](https://pkg.go.dev/google.golang.org/protobuf) | gRPC and protobuf for those adapters (plan decision D5). The domain packages never import them |
 | [`github.com/evcorehq/ocppsecurity`](https://github.com/evcorehq/ocppsecurity) | The security profiles and the password hash (package `credentials`) |
 
 ## Tests

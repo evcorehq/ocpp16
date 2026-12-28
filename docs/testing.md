@@ -224,9 +224,7 @@ CI runs the same commands. Run `make check` before pushing.
   none here; Octane
   stories, run by `ocpp-conformance`, drive the running engine.
 - Unit tests: `chargepoint` and `transaction` (the aggregates, pure domain
-  code); `grpc/internal/pbconv` (the conversions between ocpp16types and the
-  ocppapi protos, and that each spec list follows the proto enum);
-  `memstore/memstore_internal_test.go` (the end of the transactionId
+  code); `memstore/memstore_internal_test.go` (the end of the transactionId
   sequence, which a test cannot reach from outside).
   `dispatch/dispatch_test.go`: the CallError of an unknown or unsupported
   Action and of each kind of Payload fault (OCPP-J 1.6, Table 7), and the
@@ -234,19 +232,12 @@ CI runs the same commands. Run `make check` before pushing.
 - Functional tests:
   - `memstore/memstore_functional_test.go`: the in-memory store, with a
     test event type as the double of a domain event.
-  - `grpc/decider/client_functional_test.go`: the Decider client against a
-    fake DeciderService served on an in-memory gRPC connection (bufconn).
-  - `grpc/command/server_functional_test.go`: the Command server, called
-    over bufconn, against a fake Charge Point that records each Call and
-    answers with a CallResult, a CallError, an invalid answer, a timeout or
-    ErrNotConnected.
   - `dispatch/dispatch_functional_test.go`: each handler on `memstore`,
     with a hand-written Decider that answers like the spec examples, fails
     or never answers (the fallback of ADR 0017), and a store that cannot
     save.
-- Packages without statements to cover (`decider`, `events`, `store`,
-  `grpc/events`, `grpc/data`) have no tests: they hold
-  interfaces or only a package comment.
+- Packages without statements to cover (`decider`, `events`, `store`) have
+  no tests: they hold interfaces or only a package comment.
 - Obligations registry: empty. This module has no database code.
 - Fuzz targets: `dispatch.FuzzHandleCall` sends any Payload under any
   Action and checks that the Dispatcher answers the Call with its UniqueId
