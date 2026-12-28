@@ -7,5 +7,5 @@
 // Proposal: events leave the engine through the outbox of the store, in the
 // same database transaction as the aggregate they describe, so an event is
 // never lost and never sent for a change that did not happen. The Events API
-// (package grpc/events) reads them from there.
+// of evcorehq/ocpp reads them there.
 package events

@@ -28,7 +28,9 @@ The caller builds the request with its constructor in
 github.com/evcorehq/ocpp16messages, and [NewCall] turns it into an OCPP-J Call
 with the Action of the request (OCPP-J 1.6, section 4.2.1). The caller picks the
 UniqueId: it must differ from every UniqueId it used before for a CALL on the
-same connection (OCPP-J 1.6, section 4.1.4).
+same connection (OCPP-J 1.6, section 4.1.4). NewCall also refuses a charging
+profile that the Central System must not send, with [ErrInvalidRequest] (OCPP
+1.6, sections 3.13.1 and 5.16).
 
 The CALLRESULT that answers the Call does not carry the Action (OCPP-J 1.6,
 section 4.2.2). The caller remembers the Action of each pending CALL, and
@@ -104,6 +106,7 @@ Accepted
 | [`DecodeConf`](https://pkg.go.dev/github.com/evcorehq/ocpp16/outbound#DecodeConf) | DecodeConf returns the confirmation in payload, the Payload of the CALLRESULT that answers a Call with the given Action. |
 | [`NewCall`](https://pkg.go.dev/github.com/evcorehq/ocpp16/outbound#NewCall) | NewCall returns the Call that sends request with the given UniqueId. |
 | [`Request`](https://pkg.go.dev/github.com/evcorehq/ocpp16/outbound#Request) | Request is the request of an operation that the Central System initiates (OCPP 1.6, chapter 5, and the OCPP 1.6 Security Whitepaper). |
+| [`ErrInvalidRequest`](https://pkg.go.dev/github.com/evcorehq/ocpp16/outbound#ErrInvalidRequest) | ErrInvalidRequest is returned by NewCall for a request that breaks a rule that OCPP 1.6 gives to the Central System, beyond the fields of the message. |
 | [`ErrUnsupportedAction`](https://pkg.go.dev/github.com/evcorehq/ocpp16/outbound#ErrUnsupportedAction) | ErrUnsupportedAction is returned by DecodeConf for an Action that is not one of the operations of Request, and by NewCall for a request type that has no Action here. |
 
 The full reference is on [pkg.go.dev](https://pkg.go.dev/github.com/evcorehq/ocpp16/outbound).
@@ -113,4 +116,5 @@ _This file comes from the Go source: change the package comment or the example,
 then run `make readmes`._
 
 [DecodeConf]: https://pkg.go.dev/github.com/evcorehq/ocpp16/outbound#DecodeConf
+[ErrInvalidRequest]: https://pkg.go.dev/github.com/evcorehq/ocpp16/outbound#ErrInvalidRequest
 [NewCall]: https://pkg.go.dev/github.com/evcorehq/ocpp16/outbound#NewCall

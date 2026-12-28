@@ -13,6 +13,12 @@ with the section names of Conventional Changelog. The project follows
 - The package `session` is gone. Use `github.com/evcorehq/ocpp/session16`. A
   version engine holds only what the spec defines for its version (ADR 0042 in
   evcorehq/ocpp).
+- The packages under `grpc` are gone. Use `github.com/evcorehq/ocpp/grpc16`. The
+  module no longer needs `ocppapi`, gRPC or protobuf.
+- `outbound.NewCall` refuses a charging profile that the Central System must not
+  send, with `outbound.ErrInvalidRequest`: the wrong connector for its purpose, a
+  TxProfile without transactionId, or a RemoteStartTransaction.req with one
+  (sections 3.13.1, 5.16 and 5.16.2). The Command API checked these rules before.
 - The function that `credentials.Answered` returns takes the Action and the
   message ID of the CALL, in place of an `ocppcore.PendingCall`.
 - The example `examples/csms` moved to `github.com/evcorehq/ocpp/examples/csms16`,
