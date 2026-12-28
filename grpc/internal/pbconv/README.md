@@ -4,7 +4,7 @@
 import "github.com/evcorehq/ocpp16/grpc/internal/pbconv"
 ```
 
-Only this module can import this package.
+Only packages below `github.com/evcorehq/ocpp16/grpc` can import this package.
 
 Package pbconv converts between the OCPP 1.6 values of
 github.com/evcorehq/ocpp16types and the proto messages of
