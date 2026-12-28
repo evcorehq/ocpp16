@@ -33,11 +33,18 @@ current time (OCPP 1.6, section 4.6). An Action that the receiver does not know
 gets CALLERROR NotImplemented (OCPP-J 1.6, Table 7).
 
 ```go
+now, err := time.Parse(time.RFC3339, "2026-12-21T12:00:00Z")
+if err != nil {
+    fmt.Println(err)
+
+    return
+}
+
 // An embedder also sets a Decider. Heartbeat needs none.
 dispatcher := dispatch.New(dispatch.Config{
     Store:   memstore.New(),
     Decider: nil,
-    Now:     fixedNow,
+    Now:     func() time.Time { return now },
 })
 
 for _, frame := range []string{
@@ -77,7 +84,7 @@ for _, frame := range []string{
 Output:
 
 ```text
-[3,"19223201",{"currentTime":"2026-12-21T13:00:00Z"}]
+[3,"19223201",{"currentTime":"2026-12-21T12:00:00Z"}]
 [4,"19223202","NotImplemented","Requested Action is not known by receiver",{}]
 ```
 
@@ -104,6 +111,6 @@ The full reference is on [pkg.go.dev](https://pkg.go.dev/github.com/evcorehq/ocp
 This package is part of [`ocpp16`](../README.md).
 
 _This file comes from the Go source: change the package comment or the example,
-then run `pkgreadme`._
+then run `make readmes`._
 
 [Dispatcher.HandleCall]: https://pkg.go.dev/github.com/evcorehq/ocpp16/dispatch#Dispatcher.HandleCall

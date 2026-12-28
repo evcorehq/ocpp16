@@ -5,7 +5,8 @@
 // and changes nothing. GetChargePoint gives the last BootNotification, and
 // the last StatusNotification and meter value of each connector.
 // GetTransaction gives one transaction with its meter values, and
-// ListTransactions the transactions of a Charge Point, the newest first.
+// ListTransactions the transactions of a Charge Point, the highest
+// transactionId first.
 //
 // Package memstore implements the port in memory. The core of the evcore OCPP
 // engine (github.com/evcorehq/ocpp) implements it on PostgreSQL. An embedder
