@@ -69,82 +69,49 @@ type Store interface {
 	) error
 }
 
-// Sender sends a CALL to a Charge Point and waits for its answer.
-// The Runner of github.com/evcorehq/ocpp/session16 is one.
-type Sender interface {
-	Call(
-		ctx context.Context,
-		chargePoint chargepoint.Identity,
-		call ocpp16j.Call,
-	) (ocpp16j.Message, error)
-}
-
-// Caller sends each CALL through a [Sender]. Before a CALL that changes the
-// password or the security profile, it opens the change in the [Store].
-//
-// A Caller is safe for concurrent use when its Sender and its Store are.
-type Caller struct {
-	next  Sender
-	store Store
-}
-
-// NewCaller returns a Caller that sends through next.
-func NewCaller(next Sender, store Store) *Caller {
-	return &Caller{next: next, store: store}
-}
-
-// Call sends call to the Charge Point and returns its answer.
-//
-// It returns [ErrInvalidValue], and sends nothing, when call sets the
+// Sending returns the function that opens each change in store. Call it with
+// each CALL of the Central System, before the CALL goes out. It returns
+// [ErrInvalidValue], so that the CALL is not sent, when the CALL sets the
 // AuthorizationKey to another value than 32 to 40 hexadecimal digits
-// (A00.FR.205), or the SecurityProfile to another value than 0 to 3. The
-// other errors are those of the Store and of the Sender.
-//
-//nolint:ireturn // The answer is a CallResult or a CallError.
-func (c *Caller) Call(
+// (A00.FR.205), or the SecurityProfile to another value than 0 to 3.
+func Sending(store Store) func(
 	ctx context.Context,
-	chargePoint chargepoint.Identity,
-	call ocpp16j.Call,
-) (ocpp16j.Message, error) {
-	if call.Action() == ocpp16j.ActionChangeConfiguration {
-		err := c.propose(ctx, chargePoint, call)
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	//nolint:wrapcheck // the caller checks the errors of the Sender.
-	return c.next.Call(ctx, chargePoint, call)
-}
-
-// propose opens the change that call makes, if it makes one.
-func (c *Caller) propose(
-	ctx context.Context,
-	chargePoint chargepoint.Identity,
+	identity chargepoint.Identity,
 	call ocpp16j.Call,
 ) error {
-	request, err := ocpp16j.DecodePayload[changeconfiguration.Req](
-		call.Payload(),
-	)
-	if err != nil {
-		return fmt.Errorf("credentials: ChangeConfiguration.req: %w", err)
-	}
+	return func(
+		ctx context.Context,
+		identity chargepoint.Identity,
+		call ocpp16j.Call,
+	) error {
+		if call.Action() != ocpp16j.ActionChangeConfiguration {
+			return nil
+		}
 
-	name, value := request.Key().Value(), request.Value().Value()
-	messageID := call.UniqueId().String()
+		request, err := ocpp16j.DecodePayload[changeconfiguration.Req](
+			call.Payload(),
+		)
+		if err != nil {
+			return fmt.Errorf("credentials: ChangeConfiguration.req: %w", err)
+		}
 
-	switch {
-	case strings.EqualFold(name, authorizationKey):
-		return c.proposeKey(ctx, chargePoint, messageID, value)
-	case strings.EqualFold(name, securityProfile):
-		return c.proposeProfile(ctx, chargePoint, messageID, value)
-	default:
-		return nil
+		name, value := request.Key().Value(), request.Value().Value()
+		messageID := call.UniqueId().String()
+
+		switch {
+		case strings.EqualFold(name, authorizationKey):
+			return proposeKey(ctx, store, identity, messageID, value)
+		case strings.EqualFold(name, securityProfile):
+			return proposeProfile(ctx, store, identity, messageID, value)
+		default:
+			return nil
+		}
 	}
 }
 
-func (c *Caller) proposeKey(
+func proposeKey(
 	ctx context.Context,
+	store Store,
 	chargePoint chargepoint.Identity,
 	messageID, value string,
 ) error {
@@ -158,7 +125,7 @@ func (c *Caller) proposeKey(
 		return fmt.Errorf("credentials: hash: %w", err)
 	}
 
-	err = c.store.ProposeAuthorizationKey(ctx, chargePoint, messageID, hash)
+	err = store.ProposeAuthorizationKey(ctx, chargePoint, messageID, hash)
 	if err != nil {
 		return fmt.Errorf("credentials: propose the password: %w", err)
 	}
@@ -166,8 +133,9 @@ func (c *Caller) proposeKey(
 	return nil
 }
 
-func (c *Caller) proposeProfile(
+func proposeProfile(
 	ctx context.Context,
+	store Store,
 	chargePoint chargepoint.Identity,
 	messageID, value string,
 ) error {
@@ -180,7 +148,7 @@ func (c *Caller) proposeProfile(
 		)
 	}
 
-	err = c.store.ProposeSecurityProfile(ctx, chargePoint, messageID, profile)
+	err = store.ProposeSecurityProfile(ctx, chargePoint, messageID, profile)
 	if err != nil {
 		return fmt.Errorf("credentials: propose the profile: %w", err)
 	}

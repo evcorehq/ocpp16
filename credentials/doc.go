@@ -7,8 +7,8 @@
 // and the Charge Point must then agree on which password is right, also when
 // an answer is lost. So a change has two steps:
 //
-//  1. [Caller] stores the change in the [Store], under the message ID of the
-//     CALL, and only then sends the CALL.
+//  1. [Sending] stores the change in the [Store], under the message ID of the
+//     CALL, before the CALL goes out.
 //  2. [Answered] reads the answer. Accepted ends the change with
 //     Store.Accept, and a refusal with Store.Discard.
 //
