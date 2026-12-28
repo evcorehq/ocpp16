@@ -18,13 +18,11 @@
 //
 // # Building blocks
 //
-// The module builds on three primitive libraries and one shared piece:
+// The module builds on three primitive libraries:
 //
 //   - github.com/evcorehq/ocpp16types: the types of chapter 7.
 //   - github.com/evcorehq/ocpp16messages: the messages of chapter 6.
 //   - github.com/evcorehq/ocpp16j: OCPP-J 1.6, the JSON encoding.
-//   - github.com/evcorehq/ocppcore: the OCPP-J session mechanics, such as
-//     the pending CALL of each direction and its timeout.
 //
 // The module holds no copy of a spec rule: each rule lives in the library of
 // the spec part that states it.

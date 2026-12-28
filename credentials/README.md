@@ -27,32 +27,69 @@ password in an error (A01.FR.09).
 
 ## Example
 
-Follow the credential changes of every command. The Runner sends the CALLs and
-shows each answer to Answered.
+End a change with the answer of the Charge Point.
 
 ```go
-var (
-    config session.Config    // the store, the sender and the handler
-    store  credentials.Store // the database of the core
+package main
+
+import (
+    "context"
+    "fmt"
+
+    "github.com/evcorehq/ocpp16/chargepoint"
+    "github.com/evcorehq/ocpp16/credentials"
+    "github.com/evcorehq/ocpp16j"
 )
 
-config.Answered = credentials.Answered(store)
-caller := credentials.NewCaller(session.New(config), store)
+// printStore prints each change that it accepts. A real store keeps the
+// changes in a database.
+type printStore struct {
+    credentials.Store
+}
 
-fmt.Printf("%T\n", caller) // give it to the Command server
+func (printStore) Accept(
+    _ context.Context,
+    _ chargepoint.Identity,
+    messageId string,
+) error {
+    fmt.Println("accept", messageId)
+
+    return nil
+}
+
+// End a change with the answer of the Charge Point.
+func main() {
+    identity := chargepoint.Identity("CP001")
+
+    answer, err := ocpp16j.Parse([]byte(`[3,"19223201",{"status":"Accepted"}]`))
+    if err != nil {
+        fmt.Println(err)
+
+        return
+    }
+
+    answered := credentials.Answered(printStore{Store: nil})
+
+    err = answered(
+        context.Background(), identity,
+        ocpp16j.ActionChangeConfiguration, "19223201", answer,
+    )
+    fmt.Println(err)
+}
 ```
 
 Output:
 
 ```text
-*credentials.Caller
+accept 19223201
+<nil>
 ```
 
 ## Reference
 
 | Name | What it is |
 | --- | --- |
-| [`Answered`](https://pkg.go.dev/github.com/evcorehq/ocpp16/credentials#Answered) | Answered returns the session.AnsweredFunc that ends each change in store with the answer of the Charge Point: |
+| [`Answered`](https://pkg.go.dev/github.com/evcorehq/ocpp16/credentials#Answered) | Answered returns the function that ends each change in store with the answer of the Charge Point. |
 | [`Caller`](https://pkg.go.dev/github.com/evcorehq/ocpp16/credentials#Caller) | Caller sends each CALL through a Sender. |
 | [`NewCaller`](https://pkg.go.dev/github.com/evcorehq/ocpp16/credentials#NewCaller) | NewCaller returns a Caller that sends through next. |
 | [`Sender`](https://pkg.go.dev/github.com/evcorehq/ocpp16/credentials#Sender) | Sender sends a CALL to a Charge Point and waits for its answer. |

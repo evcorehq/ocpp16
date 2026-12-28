@@ -20,9 +20,4 @@ require (
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261208174415-ec42e8b014cb // indirect
 )
 
-require (
-	github.com/coder/websocket v1.8.17
-	github.com/evcorehq/ocppcore v0.1.0
-	github.com/evcorehq/ocppj-ws v0.1.0
-	github.com/evcorehq/ocppsecurity v0.1.0
-)
+require github.com/evcorehq/ocppsecurity v0.1.0

@@ -51,9 +51,9 @@ Design:
 - **DDD and CQRS.** The domain packages import only the primitive libraries.
   They know no SQL, gRPC, queue or WebSocket. The store, the Decider and the
   events are ports. Writes and reads take separate paths.
-- **Standard library first.** The module depends on the standard library,
-  the primitive libraries and `ocppcore`. Each other dependency is listed
-  here with its reason.
+- **Standard library first.** The module depends on the standard library and
+  the primitive libraries. Each other dependency is listed here with its
+  reason.
 - **Report, do not decide.** The module never panics, logs or exits. Every
   fault is a returned error.
 
@@ -66,20 +66,6 @@ Design:
 ```sh
 go get github.com/evcorehq/ocpp16
 ```
-
-## Try it
-
-[`examples/csms`](examples/csms) is a whole Central System in one process,
-without a database:
-
-```sh
-go run github.com/evcorehq/ocpp16/examples/csms@latest
-```
-
-A Charge Point connects to `ws://localhost:9000/<identity>`. The example
-accepts each Charge Point and each idTag, and checks no password: use it only
-for a test on a closed network. To start your own, copy the folder and put your
-business answers in `decider.go`.
 
 ## Packages
 
@@ -98,7 +84,6 @@ business answers in `decider.go`.
 | [`grpc/events`](grpc/events) | The Events server: serves the EventsService (gRPC), a stream of what the Charge Points reported and of the Calls that got a CallError, from the `Log` port on the outbox of the store; `NewEvent` gives the proto form of a domain event |
 | [`grpc/data`](grpc/data) | The Data server: serves the DataService (gRPC), the last boot, the last status and meter value of each connector, and the transactions, from the `Reader` port |
 | [`credentials`](credentials) | The changes of the password and of the security profile over OCPP: a `Caller` stores each change before it sends it, and `Answered` ends it with the answer; the `Store` port keeps them |
-| [`session`](session) | The OCPP-J session of each Charge Point connection: answers to CALLs, one CALL of the Central System in flight, duplicates and timeouts, on the ocppcore session store |
 
 The domain packages (`chargepoint`, `transaction`, `events`) import only the
 standard library and the OCPP 1.6 primitive libraries. A depguard rule in
@@ -148,10 +133,7 @@ The standard library comes first. This module uses only these modules:
 | [`github.com/evcorehq/ocpp16j`](https://github.com/evcorehq/ocpp16j) aa6f7dc | OCPP-J 1.6: the Call, CallResult and CallError of each message, and the strict check of each payload |
 | [`github.com/evcorehq/ocppapi`](https://github.com/evcorehq/ocppapi) | The protos of the Command, Events and Decider APIs, for the adapters under `grpc/` (ADR 0014) |
 | [`google.golang.org/grpc`](https://pkg.go.dev/google.golang.org/grpc), [`google.golang.org/protobuf`](https://pkg.go.dev/google.golang.org/protobuf) | gRPC and protobuf for those adapters (plan decision D5). The domain packages never import them |
-| [`github.com/evcorehq/ocppcore`](https://github.com/evcorehq/ocppcore) | The session mechanics of OCPP-J that every version shares: pending CALLs, the outbox, duplicates and timeouts (package `session`) |
 | [`github.com/evcorehq/ocppsecurity`](https://github.com/evcorehq/ocppsecurity) | The security profiles and the password hash (package `credentials`) |
-| [`github.com/evcorehq/ocppj-ws`](https://github.com/evcorehq/ocppj-ws) | The WebSocket, used only under `examples` |
-| [`github.com/coder/websocket`](https://github.com/coder/websocket) | The Charge Point in the test of the example, used only under `examples` |
 
 ## Tests
 

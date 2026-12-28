@@ -27,7 +27,7 @@ It holds nothing else:
   [`ocpp16messages`](https://github.com/evcorehq/ocpp16messages).
 - The JSON encoding (OCPP-J 1.6) belongs to
   [`ocpp16j`](https://github.com/evcorehq/ocpp16j).
-- The session mechanics of OCPP-J (the pending CALL of each direction, its
+- The rules of OCPP-J for a CALL (the pending CALL of each direction, its
   timeout, the order of messages) belong to
   [`ocppcore`](https://github.com/evcorehq/ocppcore).
 - WebSocket connections belong to

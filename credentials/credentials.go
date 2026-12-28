@@ -9,11 +9,9 @@ import (
 
 	"github.com/evcorehq/ocpp16/chargepoint"
 	"github.com/evcorehq/ocpp16/outbound"
-	"github.com/evcorehq/ocpp16/session"
 	"github.com/evcorehq/ocpp16j"
 	"github.com/evcorehq/ocpp16messages/changeconfiguration"
 	types "github.com/evcorehq/ocpp16types"
-	"github.com/evcorehq/ocppcore"
 	"github.com/evcorehq/ocppsecurity"
 )
 
@@ -72,7 +70,7 @@ type Store interface {
 }
 
 // Sender sends a CALL to a Charge Point and waits for its answer.
-// [session.Runner] is one.
+// The Runner of github.com/evcorehq/ocpp/session16 is one.
 type Sender interface {
 	Call(
 		ctx context.Context,
@@ -190,20 +188,28 @@ func (c *Caller) proposeProfile(
 	return nil
 }
 
-// Answered returns the session.AnsweredFunc that ends each change in store
-// with the answer of the Charge Point:
+// Answered returns the function that ends each change in store with the answer
+// of the Charge Point. Call it with the Action and the message ID of the CALL
+// that answer ends:
 //
 //   - Accepted: Store.Accept.
 //   - Rejected, NotSupported or a CALLERROR: Store.Discard.
 //   - RebootRequired, or a .conf that breaks the spec: the change stays open.
-func Answered(store Store) session.AnsweredFunc {
+func Answered(store Store) func(
+	ctx context.Context,
+	identity chargepoint.Identity,
+	action ocpp16j.Action,
+	messageId string,
+	answer ocpp16j.Message,
+) error {
 	return func(
 		ctx context.Context,
 		identity chargepoint.Identity,
-		call ocppcore.PendingCall,
+		action ocpp16j.Action,
+		messageId string,
 		answer ocpp16j.Message,
 	) error {
-		if call.Action != ocpp16j.ActionChangeConfiguration.String() {
+		if action != ocpp16j.ActionChangeConfiguration {
 			return nil
 		}
 
@@ -212,7 +218,7 @@ func Answered(store Store) session.AnsweredFunc {
 			return nil
 		}
 
-		err := end(ctx, identity, call.MessageId)
+		err := end(ctx, identity, messageId)
 		if err != nil {
 			return fmt.Errorf("credentials: end the change: %w", err)
 		}

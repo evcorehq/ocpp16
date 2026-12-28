@@ -6,19 +6,16 @@ import (
 	"fmt"
 
 	"github.com/evcorehq/ocpp16/credentials"
-	"github.com/evcorehq/ocpp16/session"
 )
 
-// Follow the credential changes of every command. The Runner sends the
-// CALLs and shows each answer to Answered.
+// Follow the credential changes of every command. The Sender sends the CALLs.
 func ExampleNewCaller() {
 	var (
-		config session.Config    // the store, the sender and the handler
-		store  credentials.Store // the database of the core
+		sender credentials.Sender // the connections of the Charge Points
+		store  credentials.Store  // the database
 	)
 
-	config.Answered = credentials.Answered(store)
-	caller := credentials.NewCaller(session.New(config), store)
+	caller := credentials.NewCaller(sender, store)
 
 	fmt.Printf("%T\n", caller) // give it to the Command server
 	// Output:
