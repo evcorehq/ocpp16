@@ -13,7 +13,6 @@ import (
 	"github.com/evcorehq/ocpp16/chargepoint"
 	"github.com/evcorehq/ocpp16/credentials"
 	"github.com/evcorehq/ocpp16j"
-	"github.com/evcorehq/ocppcore"
 	"github.com/evcorehq/ocppsecurity"
 )
 
@@ -22,7 +21,7 @@ const (
 	messageID   = "change-1"
 	passwordKey = "AuthorizationKey"
 	profileKey  = "SecurityProfile"
-	changeKey   = "ChangeConfiguration"
+	changeKey   = ocpp16j.ActionChangeConfiguration
 	hexKey      = "0001020304050607FFFFFFFFFFFFFFFFFFFFFFFF"
 	sent        = "sent"
 	accepted    = "Accepted"
@@ -283,7 +282,7 @@ func TestAnswered(t *testing.T) {
 	t.Parallel()
 
 	tests := map[string]struct {
-		action string
+		action ocpp16j.Action
 		answer ocpp16j.Message
 		want   []string
 	}{
@@ -313,7 +312,7 @@ func TestAnswered(t *testing.T) {
 			var log journal
 
 			err := credentials.Answered(&log)(
-				t.Context(), station, pending(test.action), test.answer,
+				t.Context(), station, test.action, messageID, test.answer,
 			)
 			if err != nil || !slices.Equal(log.lines, test.want) {
 				t.Errorf("did %q, %v; want %q", log.lines, err, test.want)
@@ -333,20 +332,12 @@ func TestAnswered_storeFails(t *testing.T) {
 		log.failure = errBroken
 
 		err := credentials.Answered(&log)(
-			t.Context(), station, pending(changeKey), answer,
+			t.Context(), station, changeKey, messageID, answer,
 		)
 		if !errors.Is(err, errBroken) {
 			t.Errorf("Answered: %v, want errBroken", err)
 		}
 	}
-}
-
-func pending(action string) ocppcore.PendingCall {
-	var call ocppcore.PendingCall
-
-	call.MessageId, call.Action = messageID, action
-
-	return call
 }
 
 func result(t *testing.T, status string) ocpp16j.CallResult {

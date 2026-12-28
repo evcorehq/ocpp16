@@ -8,6 +8,16 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+### ⚠ BREAKING CHANGES
+
+- The package `session` is gone. Use `github.com/evcorehq/ocpp/session16`. A
+  version engine holds only what the spec defines for its version (ADR 0042 in
+  evcorehq/ocpp).
+- The function that `credentials.Answered` returns takes the Action and the
+  message ID of the CALL, in place of an `ocppcore.PendingCall`.
+- The example `examples/csms` moved to `github.com/evcorehq/ocpp/examples/csms16`,
+  next to the session that it runs.
+
 ### Documentation
 
 - Each package has a README with its overview, its examples if it has any, and an
