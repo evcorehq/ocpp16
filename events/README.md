@@ -32,12 +32,19 @@ if err != nil {
     return
 }
 
+receivedAt, err := time.Parse(time.RFC3339, "2026-12-28T10:00:00Z")
+if err != nil {
+    fmt.Println(err)
+
+    return
+}
+
 record := events.Record{
     Event: chargepoint.DiagnosticsStatusReported{
         Identity: "CP001",
         Request:  request,
     },
-    ReceivedAt: time.Now(),
+    ReceivedAt: receivedAt,
 }
 
 fmt.Println(record.Event.EventName())
