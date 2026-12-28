@@ -39,6 +39,8 @@ with the section names of Conventional Changelog. The project follows
 
 ### Build System
 
+- CI and the Weekly workflow run the tests on the latest stable Go only. The
+  other CI jobs still compile the module with the minimum version in `go.mod`.
 - A release tag must have a signature of the maintainer again.
 - `scripts/annotate-go-diagnostics.sh` also works with bash 3.2, the version of
   macOS. Its tests failed there, so `scripts/release.sh` stopped before the tag.
