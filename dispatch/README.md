@@ -28,64 +28,84 @@ The package reference also explains:
 
 ## Example
 
-A Charge Point sends a Heartbeat.req, and the Central System answers with its
-current time (OCPP 1.6, section 4.6). An Action that the receiver does not know
-gets CALLERROR NotImplemented (OCPP-J 1.6, Table 7).
+The business decides who may charge, and the Dispatcher does the rest.
 
 ```go
-now, err := time.Parse(time.RFC3339, "2026-12-21T12:00:00Z")
-if err != nil {
-    fmt.Println(err)
+package main
 
-    return
+import (
+    "context"
+    "encoding/json"
+    "fmt"
+
+    "github.com/evcorehq/ocpp16/chargepoint"
+    "github.com/evcorehq/ocpp16/decider"
+    "github.com/evcorehq/ocpp16/dispatch"
+    "github.com/evcorehq/ocpp16/memstore"
+    "github.com/evcorehq/ocpp16j"
+    "github.com/evcorehq/ocpp16messages/authorize"
+)
+
+// smallBusiness accepts one idTag. A real Central System implements every
+// method of the Decider.
+type smallBusiness struct {
+    decider.Decider
 }
 
-// An embedder also sets a Decider. Heartbeat needs none.
-dispatcher := dispatch.New(dispatch.Config{
-    Store:   memstore.New(),
-    Decider: nil,
-    Now:     func() time.Time { return now },
-})
+func (smallBusiness) Authorize(
+    _ context.Context,
+    _ chargepoint.Identity,
+    request authorize.Req,
+) (authorize.Conf, error) {
+    answer := `{"idTagInfo":{"status":"Invalid"}}`
+    if request.IdTag().String() == "TAG001" {
+        answer = `{"idTagInfo":{"status":"Accepted"}}`
+    }
 
-for _, frame := range []string{
-    `[2,"19223201","Heartbeat",{}]`,
-    `[2,"19223202","FooBar",{}]`,
-} {
-    message, err := ocpp16j.Parse([]byte(frame))
+    conf, err := ocpp16j.DecodePayload[authorize.Conf](json.RawMessage(answer))
     if err != nil {
-        fmt.Println(err)
-
-        return
+        return authorize.Conf{}, fmt.Errorf("authorize: %w", err)
     }
 
-    call, isCall := message.(ocpp16j.Call)
-    if !isCall {
-        return
-    }
+    return conf, nil
+}
 
-    answer, err := dispatcher.HandleCall(
-        context.Background(), "CP001", call,
+// The business decides who may charge, and the Dispatcher does the rest.
+func main() {
+    dispatcher := dispatch.New(dispatch.Config{
+        Store: memstore.New(), Decider: smallBusiness{Decider: nil},
+    })
+
+    message, err := ocpp16j.Parse(
+        []byte(`[2,"19223201","Authorize",{"idTag":"TAG001"}]`),
     )
     if err != nil {
         fmt.Println(err)
+
+        return
     }
 
-    text, err := json.Marshal(answer)
+    call, ok := message.(ocpp16j.Call)
+    if !ok {
+        return
+    }
+
+    answer, err := dispatcher.HandleCall(context.Background(), "CP001", call)
     if err != nil {
         fmt.Println(err)
 
         return
     }
 
-    fmt.Println(string(text))
+    frame, err := answer.MarshalJSON()
+    fmt.Println(string(frame), err)
 }
 ```
 
 Output:
 
 ```text
-[3,"19223201",{"currentTime":"2026-12-21T12:00:00Z"}]
-[4,"19223202","NotImplemented","Requested Action is not known by receiver",{}]
+[3,"19223201",{"idTagInfo":{"status":"Accepted"}}] <nil>
 ```
 
 ## Config

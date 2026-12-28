@@ -10,7 +10,8 @@ The engine holds no state in memory between messages: it loads an aggregate,
 applies the spec rules and saves it. This package defines the repositories that
 load and save each aggregate. Adapters implement them: package memstore in
 memory. The core of the evcore OCPP engine (github.com/evcorehq/ocpp) implements
-them on PostgreSQL, on the data model that every OCPP version shares (ADR 0027
+them on PostgreSQL, on the data model that every OCPP version shares ([ADR
+0027](https://github.com/evcorehq/ocpp/blob/main/docs/adr/0027-shared-data-model.md)
 in evcorehq/ocpp).
 
 Proposal: a save writes the aggregate and its events in one atomic step. The

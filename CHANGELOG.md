@@ -10,7 +10,7 @@ with the section names of Conventional Changelog. The project follows
 
 ### ⚠ BREAKING CHANGES
 
-- The package `session` is gone. Use `github.com/evcorehq/ocpp/session16`. A
+- The package `session` is gone. Use `github.com/evcorehq/ocpp/session`. A
   version engine holds only what the spec defines for its version (ADR 0042 in
   evcorehq/ocpp).
 - The packages under `grpc` are gone. Use `github.com/evcorehq/ocpp/grpc16`. The
