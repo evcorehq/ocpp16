@@ -11,7 +11,7 @@ github.com/evcorehq/ocppapi/ocpp16/data.
 changes nothing. GetChargePoint gives the last BootNotification, and the last
 StatusNotification and meter value of each connector. GetTransaction gives one
 transaction with its meter values, and ListTransactions the transactions of a
-Charge Point, the newest first.
+Charge Point, the highest transactionId first.
 
 Package memstore implements the port in memory. The core of the evcore OCPP
 engine (github.com/evcorehq/ocpp) implements it on PostgreSQL. An embedder that
@@ -63,7 +63,7 @@ The full reference is on [pkg.go.dev](https://pkg.go.dev/github.com/evcorehq/ocp
 This package is part of [`ocpp16`](../../README.md).
 
 _This file comes from the Go source: change the package comment or the example,
-then run `pkgreadme`._
+then run `make readmes`._
 
 [Reader]: https://pkg.go.dev/github.com/evcorehq/ocpp16/grpc/data#Reader
 [Server]: https://pkg.go.dev/github.com/evcorehq/ocpp16/grpc/data#Server

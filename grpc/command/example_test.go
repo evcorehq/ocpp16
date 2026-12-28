@@ -14,7 +14,8 @@ import (
 // Caller it passes sends each Call on the Charge Point's open session and
 // returns the answer.
 func ExampleNewServer() {
-	var caller command.Caller // the core's sessions
+	// Put the sessions of the core here. A nil Caller serves no command.
+	var caller command.Caller
 
 	server := grpc.NewServer()
 	pb.RegisterCommandServiceServer(server, command.NewServer(caller))

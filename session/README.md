@@ -18,7 +18,9 @@ which answers it, for example dispatch.Dispatcher.HandleCall.
 
 The Runner keeps the session in an [ocppcore.SessionStore], not in memory, so
 any instance of the program can serve any Charge Point. The only state it keeps
-in memory is the list of callers of [Runner.Call] that wait for an answer.
+in memory is the list of callers of [Runner.Call] that wait for an answer. So
+the answer to a Call has to reach the Runner that sent it: another one has no
+caller for it, and the Call ends without an answer.
 
 The package knows no message name: it parses the OCPP-J frame, and the
 HandleFunc and the caller of Call deal with the Payload.
@@ -143,7 +145,7 @@ The full reference is on [pkg.go.dev](https://pkg.go.dev/github.com/evcorehq/ocp
 This package is part of [`ocpp16`](../README.md).
 
 _This file comes from the Go source: change the package comment or the example,
-then run `pkgreadme`._
+then run `make readmes`._
 
 [HandleFunc]: https://pkg.go.dev/github.com/evcorehq/ocpp16/session#HandleFunc
 [Runner.Call]: https://pkg.go.dev/github.com/evcorehq/ocpp16/session#Runner.Call
