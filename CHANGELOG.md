@@ -8,6 +8,13 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+### Documentation
+
+- Each package has a README with its overview, an example and an index.
+  `make readmes` writes them from the Go doc comments, and CI checks them.
+- New examples: the whole engine for one message on the module page, a Decider
+  with a list of tokens, the store port and the outbox.
+
 ### Build System
 
 - A release tag must have a signature of the maintainer again.
