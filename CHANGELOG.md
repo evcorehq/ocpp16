@@ -19,6 +19,9 @@ with the section names of Conventional Changelog. The project follows
   send, with `outbound.ErrInvalidRequest`: the wrong connector for its purpose, a
   TxProfile without transactionId, or a RemoteStartTransaction.req with one
   (sections 3.13.1, 5.16 and 5.16.2). The Command API checked these rules before.
+- `credentials.Sending` replaces `credentials.Caller`, `NewCaller` and `Sender`.
+  It opens the change of a CALL and leaves the sending to the caller, as the
+  package of the same name in ocpp201 and ocpp21 does.
 - The function that `credentials.Answered` returns takes the Action and the
   message ID of the CALL, in place of an `ocppcore.PendingCall`.
 - The example `examples/csms` moved to `github.com/evcorehq/ocpp/examples/csms16`,

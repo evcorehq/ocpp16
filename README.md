@@ -80,7 +80,7 @@ go get github.com/evcorehq/ocpp16
 | [`outbound`](outbound) | The Calls of the operations that the Central System initiates, with the rules for a charging profile (sections 3.13.1 and 5.16), and the decoding of their answers |
 | [`dispatch`](dispatch) | The answers to the operations that a Charge Point initiates, with the CallError of OCPP-J 1.6 and the Decider fallback |
 | [`memstore`](memstore) | An in-memory store, safe for concurrent use |
-| [`credentials`](credentials) | The changes of the password and of the security profile over OCPP: a `Caller` stores each change before it sends it, and `Answered` ends it with the answer; the `Store` port keeps them |
+| [`credentials`](credentials) | The changes of the password and of the security profile over OCPP: `Sending` stores each change before its CALL goes out, and `Answered` ends it with the answer; the `Store` port keeps them |
 
 The domain packages (`chargepoint`, `transaction`, `events`) import only the
 standard library and the OCPP 1.6 primitive libraries. A depguard rule in

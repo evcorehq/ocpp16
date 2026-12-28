@@ -23,14 +23,13 @@ const (
 	profileKey  = "SecurityProfile"
 	changeKey   = ocpp16j.ActionChangeConfiguration
 	hexKey      = "0001020304050607FFFFFFFFFFFFFFFFFFFFFFFF"
-	sent        = "sent"
 	accepted    = "Accepted"
 	discarded   = "discard CP001 change-1"
 )
 
 var errBroken = errors.New("broken")
 
-// journal is a Store and a Caller that writes down what it is asked, in
+// journal is a Store that writes down what it is asked, in
 // order.
 type journal struct {
 	failure error
@@ -74,19 +73,6 @@ func (j *journal) Discard(
 	return j.add("discard %s %s", identity, id)
 }
 
-//nolint:ireturn // the answer is a CallResult.
-func (j *journal) Call(
-	_ context.Context,
-	_ chargepoint.Identity,
-	call ocpp16j.Call,
-) (ocpp16j.Message, error) {
-	j.lines = append(j.lines, sent)
-
-	return ocpp16j.NewCallResult(
-		call.UniqueId(), json.RawMessage(`{"status":"Accepted"}`),
-	)
-}
-
 func (j *journal) add(format string, args ...any) error {
 	j.lines = append(j.lines, fmt.Sprintf(format, args...))
 
@@ -121,10 +107,10 @@ func change(key, value string) string {
 	return fmt.Sprintf(`{"key":%q,"value":%q}`, key, value)
 }
 
-// The change is stored before the CALL is sent, so the new password works
+// Sending stores the change before the CALL goes out, so the new password works
 // also when the answer is lost (Security Whitepaper, use cases A01 and
-// A05). Any other CALL passes.
-func TestCaller_proposesFirst(t *testing.T) {
+// A05). Any other CALL changes nothing.
+func TestSending_proposesFirst(t *testing.T) {
 	t.Parallel()
 
 	tests := map[string]struct {
@@ -135,27 +121,27 @@ func TestCaller_proposesFirst(t *testing.T) {
 		"key": {
 			action:  ocpp16j.ActionChangeConfiguration,
 			payload: change(passwordKey, hexKey),
-			want:    []string{"key CP001 change-1", sent},
+			want:    []string{"key CP001 change-1"},
 		},
 		"key name in lower case": {
 			action:  ocpp16j.ActionChangeConfiguration,
 			payload: change("authorizationkey", hexKey),
-			want:    []string{"key CP001 change-1", sent},
+			want:    []string{"key CP001 change-1"},
 		},
 		"profile": {
 			action:  ocpp16j.ActionChangeConfiguration,
 			payload: change(profileKey, "2"),
-			want:    []string{"profile CP001 change-1 2", sent},
+			want:    []string{"profile CP001 change-1 2"},
 		},
 		"another key": {
 			action:  ocpp16j.ActionChangeConfiguration,
 			payload: change("HeartbeatInterval", "300"),
-			want:    []string{sent},
+			want:    nil,
 		},
 		"another Action": {
 			action:  ocpp16j.ActionReset,
 			payload: `{"type":"Hard"}`,
-			want:    []string{sent},
+			want:    nil,
 		},
 	}
 
@@ -165,9 +151,7 @@ func TestCaller_proposesFirst(t *testing.T) {
 
 			var log journal
 
-			caller := credentials.NewCaller(&log, &log)
-
-			_, err := caller.Call(
+			err := credentials.Sending(&log)(
 				t.Context(), station, newCall(t, test.action, test.payload),
 			)
 			if err != nil || !slices.Equal(log.lines, test.want) {
@@ -179,12 +163,12 @@ func TestCaller_proposesFirst(t *testing.T) {
 
 // The store gets a hash of the bytes that the station sends as its password
 // (A00.FR.205 and A01.FR.08).
-func TestCaller_hashesKey(t *testing.T) {
+func TestSending_hashesKey(t *testing.T) {
 	t.Parallel()
 
 	var log journal
 
-	_, err := credentials.NewCaller(&log, &log).Call(
+	err := credentials.Sending(&log)(
 		t.Context(), station, newCall(t, ocpp16j.ActionChangeConfiguration,
 			change(passwordKey, "30313233343536373839414243444546")),
 	)
@@ -202,7 +186,7 @@ func TestCaller_hashesKey(t *testing.T) {
 }
 
 // A value that the spec does not allow is not sent.
-func TestCaller_invalidValue(t *testing.T) {
+func TestSending_invalidValue(t *testing.T) {
 	t.Parallel()
 
 	tests := map[string]string{
@@ -218,7 +202,7 @@ func TestCaller_invalidValue(t *testing.T) {
 
 			var log journal
 
-			_, err := credentials.NewCaller(&log, &log).Call(
+			err := credentials.Sending(&log)(
 				t.Context(), station,
 				newCall(t, ocpp16j.ActionChangeConfiguration, payload),
 			)
@@ -240,12 +224,12 @@ func wantNothing(t *testing.T, log *journal) {
 }
 
 // A ChangeConfiguration.req that cannot be read is not sent.
-func TestCaller_invalidPayload(t *testing.T) {
+func TestSending_invalidPayload(t *testing.T) {
 	t.Parallel()
 
 	var log journal
 
-	_, err := credentials.NewCaller(&log, &log).Call(
+	err := credentials.Sending(&log)(
 		t.Context(), station,
 		newCall(t, ocpp16j.ActionChangeConfiguration, `{}`),
 	)
@@ -255,7 +239,7 @@ func TestCaller_invalidPayload(t *testing.T) {
 }
 
 // When the store fails, the change is not sent.
-func TestCaller_storeFails(t *testing.T) {
+func TestSending_storeFails(t *testing.T) {
 	t.Parallel()
 
 	for _, payload := range []string{
@@ -265,11 +249,11 @@ func TestCaller_storeFails(t *testing.T) {
 
 		log.failure = errBroken
 
-		_, err := credentials.NewCaller(&log, &log).Call(
+		err := credentials.Sending(&log)(
 			t.Context(), station,
 			newCall(t, ocpp16j.ActionChangeConfiguration, payload),
 		)
-		if !errors.Is(err, errBroken) || slices.Contains(log.lines, sent) {
+		if !errors.Is(err, errBroken) {
 			t.Errorf("Call: %v, did %q; want errBroken", err, log.lines)
 		}
 	}
