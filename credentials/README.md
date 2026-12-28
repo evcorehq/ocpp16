@@ -13,8 +13,8 @@ keys AuthorizationKey and SecurityProfile. The Central System and the Charge
 Point must then agree on which password is right, also when an answer is lost.
 So a change has two steps:
 
-1. [Caller] stores the change in the [Store], under the message ID of the CALL,
-   and only then sends the CALL.
+1. [Sending] stores the change in the [Store], under the message ID of the CALL,
+   before the CALL goes out.
 2. [Answered] reads the answer. Accepted ends the change with Store.Accept, and
    a refusal with Store.Discard.
 
@@ -90,9 +90,7 @@ accept 19223201
 | Name | What it is |
 | --- | --- |
 | [`Answered`](https://pkg.go.dev/github.com/evcorehq/ocpp16/credentials#Answered) | Answered returns the function that ends each change in store with the answer of the Charge Point. |
-| [`Caller`](https://pkg.go.dev/github.com/evcorehq/ocpp16/credentials#Caller) | Caller sends each CALL through a Sender. |
-| [`NewCaller`](https://pkg.go.dev/github.com/evcorehq/ocpp16/credentials#NewCaller) | NewCaller returns a Caller that sends through next. |
-| [`Sender`](https://pkg.go.dev/github.com/evcorehq/ocpp16/credentials#Sender) | Sender sends a CALL to a Charge Point and waits for its answer. |
+| [`Sending`](https://pkg.go.dev/github.com/evcorehq/ocpp16/credentials#Sending) | Sending returns the function that opens each change in store. |
 | [`Store`](https://pkg.go.dev/github.com/evcorehq/ocpp16/credentials#Store) | Store keeps the password hash and the security profile of each Charge Point, with the changes that are still open. |
 | [`ErrInvalidValue`](https://pkg.go.dev/github.com/evcorehq/ocpp16/credentials#ErrInvalidValue) | ErrInvalidValue reports a value that the spec does not allow for AuthorizationKey or SecurityProfile. |
 
@@ -103,5 +101,5 @@ _This file comes from the Go source: change the package comment or the example,
 then run `make readmes`._
 
 [Answered]: https://pkg.go.dev/github.com/evcorehq/ocpp16/credentials#Answered
-[Caller]: https://pkg.go.dev/github.com/evcorehq/ocpp16/credentials#Caller
+[Sending]: https://pkg.go.dev/github.com/evcorehq/ocpp16/credentials#Sending
 [Store]: https://pkg.go.dev/github.com/evcorehq/ocpp16/credentials#Store
