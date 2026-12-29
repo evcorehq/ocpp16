@@ -58,6 +58,9 @@ const (
 	acceptedTag        = `[3,"19223201",{"idTagInfo":{"status":"Accepted"}}]`
 )
 
+// noFields is a payload without fields.
+const noFields = `{}`
+
 var (
 	errNoAnswer = errors.New("no answer")
 	errStore    = errors.New("store is down")
@@ -427,6 +430,28 @@ func TestHandleCall_DataTransferWithoutAnswer(t *testing.T) {
 	checkEvents(t, store)
 }
 
+// A fault in the answer of the CSMS is not a fault of the Charge Point: the
+// Charge Point gets InternalError, and there is no refused CALL.
+func TestHandleCall_faultInTheAnswer(t *testing.T) {
+	t.Parallel()
+
+	_, fault := ocpp16j.DecodePayload[authorize.Conf]([]byte(noFields))
+	store := memstore.New()
+
+	answer, err := newDispatcher(
+		store, &fakeDecider{err: fault, block: false},
+	).HandleCall(
+		context.Background(), chargePointId,
+		stationCall(t, ocpp16j.ActionAuthorize, `{"idTag":"A1"}`),
+	)
+	if fault == nil || !errors.Is(err, fault) {
+		t.Errorf("err = %v, want %v", err, fault)
+	}
+
+	isInternalError(t, answer)
+	checkEvents(t, store)
+}
+
 // StatusNotification is stored as reported, and an older report gives only its
 // event (OCPP 1.6, section 4.9). The answer has no fields (section 6.48).
 func TestHandleCall_StatusNotification(t *testing.T) {
@@ -664,7 +689,7 @@ func TestHandleCall_CallRefusedStoreFault(t *testing.T) {
 	answer, err := newDispatcher(
 		failingStore{Store: memstore.New()}, answering(),
 	).HandleCall(
-		context.Background(), chargePointId, stationCall(t, "FooBar", `{}`),
+		context.Background(), chargePointId, stationCall(t, "FooBar", noFields),
 	)
 	if !errors.Is(err, errStore) {
 		t.Errorf("err = %v, want errStore", err)
@@ -681,7 +706,7 @@ func FuzzHandleCall(f *testing.F) {
 	f.Add(string(ocpp16j.ActionStopTransaction), stopPayload)
 	f.Add(string(ocpp16j.ActionMeterValues), meterPayload)
 	f.Add(string(ocpp16j.ActionAuthorize), tagPayload)
-	f.Add(string(ocpp16j.ActionHeartbeat), `{}`)
+	f.Add(string(ocpp16j.ActionHeartbeat), noFields)
 	f.Add(string(ocpp16j.ActionStatusNotification), `{"connectorId":-1}`)
 	f.Add(string(ocpp16j.ActionDataTransfer), `{"vendorId":""}`)
 	f.Add("Unknown", `null`)

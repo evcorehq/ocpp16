@@ -174,7 +174,7 @@ func (d *Dispatcher) refuse(
 	err error,
 ) (ocpp16j.CallError, error) {
 	payloadErr, ok := errors.AsType[*ocpp16j.PayloadError](err)
-	if !ok {
+	if !ok || errors.Is(err, errNoAnswer) {
 		return internalError(call.UniqueId(), err)
 	}
 
