@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/evcorehq/ocpp16/events"
+	"github.com/evcorehq/ocpp16j"
 	"github.com/evcorehq/ocpp16messages/bootnotification"
 	"github.com/evcorehq/ocpp16messages/metervalues"
 	"github.com/evcorehq/ocpp16messages/statusnotification"
@@ -67,6 +68,24 @@ func (c ChargePoint) RegistrationStatus() types.RegistrationStatus {
 	return c.registrationStatus
 }
 
+// MayReceive reports whether the Central System may send the Charge Point a
+// CALL with the Action (OCPP 1.6, section 4.2). While the Charge Point is
+// Rejected, "the Central System SHOULD NOT initiate any" message. While it is
+// Pending, RemoteStartTransaction.req and RemoteStopTransaction.req are not
+// allowed.
+func (c ChargePoint) MayReceive(action ocpp16j.Action) bool {
+	//nolint:exhaustive // Every other status allows every CALL.
+	switch c.registrationStatus {
+	case types.RegistrationStatusRejected:
+		return false
+	case types.RegistrationStatusPending:
+		return action != ocpp16j.ActionRemoteStartTransaction &&
+			action != ocpp16j.ActionRemoteStopTransaction
+	default:
+		return true
+	}
+}
+
 // LastBoot returns the last BootNotification.req of the Charge Point, and
 // false before the first one.
 func (c ChargePoint) LastBoot() (bootnotification.Req, bool) {
@@ -112,20 +131,22 @@ func (c ChargePoint) Boot(
 
 // ReportStatus records a StatusNotification.req (OCPP 1.6, section 4.9)
 // that the Central System received at receivedAt, and returns the new
-// state and its events.
+// state and its event.
 //
 // The Charge Point keeps the last report of each connectorId, as reported:
 // connectorId 0 is the Charge Point main controller (section 6.47). A
 // report older than the one it keeps for that connectorId does not
-// overwrite it: ReportStatus then returns the Charge Point unchanged and no
-// event. [StatusReport.ReportedAt] gives the time of each report. A report
-// of the same time replaces the one it keeps, because it arrived later.
+// overwrite it. [StatusReport.ReportedAt] gives the time of each report. A
+// report of the same time replaces the one it keeps, because it arrived later.
 //
-// Proposal: when one report has a timestamp and the other has none, the
-// comparison sets the Charge Point's clock against the Central System's
-// clock. If the Charge Point's clock runs ahead, a newer report without a
-// timestamp can look older and is dropped. Section 6.47 gives no better
-// rule.
+// ReportStatus always returns the event, also for an older report: a Charge
+// Point that was offline reports late, and its report can hold a fault that no
+// other message has. The timestamp of the request says when it happened.
+//
+// When one report has a timestamp and the other has none, the comparison sets
+// the Charge Point's clock against the Central System's clock. If the Charge
+// Point's clock runs ahead, a newer report without a timestamp can look older,
+// and the Charge Point keeps the other one. Section 6.47 gives no better rule.
 func (c ChargePoint) ReportStatus(
 	request statusnotification.Req,
 	receivedAt time.Time,
@@ -134,11 +155,9 @@ func (c ChargePoint) ReportStatus(
 	connectorId := request.ConnectorId()
 
 	kept, ok := c.statuses[connectorId]
-	if ok && report.ReportedAt().Before(kept.ReportedAt()) {
-		return c, nil
+	if !ok || !report.ReportedAt().Before(kept.ReportedAt()) {
+		c.statuses = withEntry(c.statuses, connectorId, report)
 	}
-
-	c.statuses = withEntry(c.statuses, connectorId, report)
 
 	return c, []events.Event{StatusReported{
 		Identity:   c.identity,

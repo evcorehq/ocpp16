@@ -56,8 +56,17 @@ func TestHandleCall_SignCertificate(t *testing.T) {
 
 			store := memstore.New()
 
-			mustHandle(t, newDispatcher(store, test.decider),
-				ocpp16j.ActionSignCertificate, `{"csr":"PEM"}`, test.want)
+			got, err := handle(t, newDispatcher(store, test.decider),
+				ocpp16j.ActionSignCertificate, `{"csr":"PEM"}`)
+			if got != test.want {
+				t.Errorf(mismatch, got, test.want)
+			}
+
+			if failed := test.decider != nil && test.decider.err != nil; failed !=
+				(err != nil) {
+				t.Errorf("err = %v, want it only from the Decider", err)
+			}
+
 			checkEvents(t, store)
 		})
 	}

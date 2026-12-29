@@ -8,6 +8,23 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+### Features
+
+- `Dispatcher.Sending` and `ErrNotAccepted` in package dispatch, and
+  `ChargePoint.MayReceive` in package chargepoint: a Rejected Charge Point gets
+  no CALL, and a Pending one no RemoteStartTransaction.req and no
+  RemoteStopTransaction.req (section 4.2).
+
+### Bug Fixes
+
+- A StatusNotification.req that is older than the stored one gives its
+  `chargepoint.StatusReported` event. A fault that a Charge Point reported late
+  got lost. The newer status is still the one that is kept.
+- A DataTransfer.conf of the Decider with status UnknownVendorId and data counts
+  as no answer: "the data element SHALL not be present" (section 4.3).
+- `Dispatcher.HandleCall` returns the error of the Decider next to the fallback
+  that the Charge Point gets. Before, the reason was lost.
+
 ### Build System
 
 - `make test-fuzz` fails when a package does not compile. Before, it left out the
