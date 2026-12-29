@@ -129,7 +129,7 @@ ChargePointBooted 300
 | [`SecurityEventReported`](https://pkg.go.dev/github.com/evcorehq/ocpp16/chargepoint#SecurityEventReported) | SecurityEventReported is the event of a SecurityEventNotification.req: a critical security event on the Charge Point (OCPP 1.6 Security Whitepaper, use case A04). |
 | [`SignedFirmwareStatusReported`](https://pkg.go.dev/github.com/evcorehq/ocpp16/chargepoint#SignedFirmwareStatusReported) | SignedFirmwareStatusReported is the event of a SignedFirmwareStatusNotification.req: the progress of a signed firmware update (OCPP 1.6 Security Whitepaper, use case L01). |
 | [`StatusReport`](https://pkg.go.dev/github.com/evcorehq/ocpp16/chargepoint#StatusReport) | StatusReport is a StatusNotification.req as the Central System received it (OCPP 1.6, section 4.9). |
-| [`StatusReported`](https://pkg.go.dev/github.com/evcorehq/ocpp16/chargepoint#StatusReported) | StatusReported is the event of a StatusNotification.req that the Charge Point kept as the last report of its connector (OCPP 1.6, section 4.9). |
+| [`StatusReported`](https://pkg.go.dev/github.com/evcorehq/ocpp16/chargepoint#StatusReported) | StatusReported is the event of a StatusNotification.req of the Charge Point (OCPP 1.6, section 4.9). |
 | [`ErrInvalidRegistrationStatus`](https://pkg.go.dev/github.com/evcorehq/ocpp16/chargepoint#ErrInvalidRegistrationStatus) | ErrInvalidRegistrationStatus is returned when a registration status is not one of the values of OCPP 1.6, section 7.38. |
 
 The full reference is on [pkg.go.dev](https://pkg.go.dev/github.com/evcorehq/ocpp16/chargepoint).
