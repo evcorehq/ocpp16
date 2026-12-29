@@ -3,6 +3,7 @@
 package dispatch_test
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/evcorehq/ocpp16/memstore"
@@ -44,12 +45,16 @@ func TestHandleCall_SignCertificate(t *testing.T) {
 	for name, test := range map[string]struct {
 		decider *fakeDecider
 		want    string
+		fault   error
 	}{
-		"answer": {answering(), `[3,"19223201",{"status":"Accepted"}]`},
+		"answer": {
+			answering(), `[3,"19223201",{"status":"Accepted"}]`, nil,
+		},
 		"no answer": {
 			&fakeDecider{err: errNoAnswer, block: false}, rejected,
+			errNoAnswer,
 		},
-		"no Decider": {nil, rejected},
+		"no Decider": {nil, rejected, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -58,13 +63,9 @@ func TestHandleCall_SignCertificate(t *testing.T) {
 
 			got, err := handle(t, newDispatcher(store, test.decider),
 				ocpp16j.ActionSignCertificate, `{"csr":"PEM"}`)
-			if got != test.want {
-				t.Errorf(mismatch, got, test.want)
-			}
-
-			if failed := test.decider != nil && test.decider.err != nil; failed !=
-				(err != nil) {
-				t.Errorf("err = %v, want it only from the Decider", err)
+			if got != test.want || !errors.Is(err, test.fault) {
+				t.Errorf("got %s and %v, want %s and %v",
+					got, err, test.want, test.fault)
 			}
 
 			checkEvents(t, store)

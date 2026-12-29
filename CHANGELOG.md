@@ -10,10 +10,9 @@ with the section names of Conventional Changelog. The project follows
 
 ### Features
 
-- `Dispatcher.Sending` and `ErrNotAccepted` in package dispatch, and
-  `ChargePoint.MayReceive` in package chargepoint: a Rejected Charge Point gets
-  no CALL, and a Pending one no RemoteStartTransaction.req and no
-  RemoteStopTransaction.req (section 4.2).
+- `Dispatcher.Sending` and `ErrNotAccepted` in package dispatch: a Rejected
+  Charge Point gets no CALL, and a Pending one no RemoteStartTransaction.req and
+  no RemoteStopTransaction.req (section 4.2).
 
 ### Bug Fixes
 

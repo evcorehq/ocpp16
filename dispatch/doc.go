@@ -49,7 +49,8 @@
 //   - StartTransaction and StopTransaction: CALLERROR InternalError. The Charge
 //     Point retries a transaction message (OCPP 1.6, section 3.7.1).
 //   - Authorize and DataTransfer: CALLERROR InternalError. A DataTransfer.conf
-//     with status UnknownVendorId and data counts as no answer (section 4.3).
+//     with status UnknownVendorId and data counts as no answer (section
+//     4.3).
 //   - SignCertificate: status Rejected (OCPP 1.6 Security Whitepaper,
 //     A02.FR.12).
 //
@@ -58,14 +59,14 @@
 // section 4.3 says for a recipient "that has no implementation for the specific
 // vendorId".
 //
-// [Dispatcher.HandleCall] returns the error of the Decider next to the fallback,
-// so that the caller can log it.
+// [Dispatcher.HandleCall] returns the error of the Decider next to the
+// fallback, so that the caller can log it.
 //
 // # CALLs of the Central System
 //
 // [Dispatcher.Sending] refuses a CALL of the Central System that the
-// registration status of the Charge Point does not allow, with [ErrNotAccepted]
-// (section 4.2).
+// registration status of the Charge Point does not allow (section 4.2), with
+// [ErrNotAccepted].
 //
 // The package keeps no state of its own, opens no connection and never panics,
 // logs or exits.

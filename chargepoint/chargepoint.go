@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/evcorehq/ocpp16/events"
-	"github.com/evcorehq/ocpp16j"
 	"github.com/evcorehq/ocpp16messages/bootnotification"
 	"github.com/evcorehq/ocpp16messages/metervalues"
 	"github.com/evcorehq/ocpp16messages/statusnotification"
@@ -66,24 +65,6 @@ func (c ChargePoint) Identity() Identity {
 // last BootNotification.conf. It is empty before the first BootNotification.
 func (c ChargePoint) RegistrationStatus() types.RegistrationStatus {
 	return c.registrationStatus
-}
-
-// MayReceive reports whether the Central System may send the Charge Point a
-// CALL with the Action (OCPP 1.6, section 4.2). While the Charge Point is
-// Rejected, "the Central System SHOULD NOT initiate any" message. While it is
-// Pending, RemoteStartTransaction.req and RemoteStopTransaction.req are not
-// allowed.
-func (c ChargePoint) MayReceive(action ocpp16j.Action) bool {
-	//nolint:exhaustive // Every other status allows every CALL.
-	switch c.registrationStatus {
-	case types.RegistrationStatusRejected:
-		return false
-	case types.RegistrationStatusPending:
-		return action != ocpp16j.ActionRemoteStartTransaction &&
-			action != ocpp16j.ActionRemoteStopTransaction
-	default:
-		return true
-	}
 }
 
 // LastBoot returns the last BootNotification.req of the Charge Point, and

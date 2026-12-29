@@ -35,6 +35,33 @@ func (unreadableStore) SaveChargePoint(
 
 var _ store.ChargePoints = unreadableStore{Store: nil}
 
+// registered returns a Dispatcher whose Charge Point got the status in its
+// BootNotification.conf, or never booted when the status is empty.
+func registered(
+	t *testing.T, status types.RegistrationStatus,
+) *dispatch.Dispatcher {
+	t.Helper()
+
+	dispatcher := dispatch.New(dispatch.Config{
+		Store: memstore.New(),
+		Decider: bootDecider{
+			fakeDecider: *answering(), status: status,
+		},
+		Now: clock,
+	})
+	if status == "" {
+		return dispatcher
+	}
+
+	_, err := handle(t, dispatcher,
+		ocpp16j.ActionBootNotification, bootPayload)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return dispatcher
+}
+
 // The Central System sends a Charge Point no CALL in status Rejected, and no
 // RemoteStartTransaction.req or RemoteStopTransaction.req in status Pending
 // (OCPP 1.6, section 4.2). A Charge Point that never booted gets every CALL.
@@ -67,20 +94,7 @@ func TestDispatcher_Sending(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			dispatcher := newDispatcher(memstore.New(), nil)
-			if test.status != "" {
-				dispatcher = dispatch.New(dispatch.Config{
-					Store:   memstore.New(),
-					Decider: bootDecider{status: test.status},
-					Now:     clock,
-				})
-
-				_, err := handle(t, dispatcher,
-					ocpp16j.ActionBootNotification, bootPayload)
-				if err != nil {
-					t.Fatal(err)
-				}
-			}
+			dispatcher := registered(t, test.status)
 
 			err := dispatcher.Sending(context.Background(), chargePointId,
 				stationCall(t, test.action, `{}`))
