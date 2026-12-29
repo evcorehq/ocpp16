@@ -43,7 +43,9 @@ func (MeterValuesRecorded) EventName() string {
 	return "TransactionMeterValuesRecorded"
 }
 
-// Stopped is the event of a StopTransaction.req (OCPP 1.6, section 4.10).
+// Stopped is the event of a StopTransaction.req (OCPP 1.6, section 4.10). The
+// Central System may not know the transaction: a Charge Point that got no
+// transactionId sends -1 (errata v4.0, item 3.18).
 type Stopped struct {
 	// ChargePoint is the identity of the Charge Point.
 	ChargePoint chargepoint.Identity

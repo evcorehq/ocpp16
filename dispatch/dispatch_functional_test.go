@@ -447,14 +447,21 @@ func TestHandleCall_TransactionNoAnswer(t *testing.T) {
 
 // A StopTransaction.req without idTag gets a conf without idTagInfo, and the
 // Decider is not asked (OCPP 1.6, section 6.50). A transactionId that the
-// Central System does not know still gets its conf (Proposal).
+// Central System does not know, such as -1, gets its conf too (errata v4.0,
+// item 3.18), and an event: only this message has the meterStop.
 func TestHandleCall_StopTransactionUnknown(t *testing.T) {
 	t.Parallel()
 
-	mustHandle(t, newDispatcher(memstore.New(), nil),
-		ocpp16j.ActionStopTransaction,
-		`{"meterStop":2000,"timestamp":"2026-12-21T12:30:00Z",`+
-			`"transactionId":7}`, emptyConf)
+	for _, transactionId := range []string{"-1", "7"} {
+		store := memstore.New()
+
+		mustHandle(t, newDispatcher(store, nil),
+			ocpp16j.ActionStopTransaction,
+			`{"meterStop":2000,"timestamp":"2026-12-21T12:30:00Z",`+
+				`"transactionId":`+transactionId+`}`, emptyConf)
+
+		checkEvents(t, store, "TransactionStopped")
+	}
 }
 
 // MeterValues of no transaction the Central System knows, such as
