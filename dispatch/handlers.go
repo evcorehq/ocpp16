@@ -392,10 +392,10 @@ func handleStatusNotification(
 // CALLERROR InternalError without an answer, so that the Charge Point
 // retries (section 3.7.1).
 //
-// Proposal: a transactionId that the Central System does not know, or a
-// transaction that has already stopped, still gets a StopTransaction.conf,
-// so that the Charge Point drops the message from its queue. CitrineOS
-// v2.1.0 answers both.
+// A transactionId that the Central System does not know, such as -1, gets a
+// StopTransaction.conf too, so that the Charge Point is not blocked (errata
+// v4.0, item 3.18). So does a transaction that has already stopped, because
+// the Charge Point sends a request again when it lost the conf.
 func handleStopTransaction(
 	ctx context.Context,
 	dispatcher *Dispatcher,
@@ -459,8 +459,8 @@ func (d *Dispatcher) stopAnswer(
 }
 
 // stopTransaction records the StopTransaction.req and its conf on the
-// transaction, when the Central System knows the transaction and it still
-// runs.
+// transaction, when it still runs. When the Central System does not know the
+// transaction, the event is all that keeps the meterStop.
 func (d *Dispatcher) stopTransaction(
 	ctx context.Context,
 	identity chargepoint.Identity,
@@ -469,7 +469,9 @@ func (d *Dispatcher) stopTransaction(
 ) error {
 	running, err := d.store.Transaction(ctx, identity, request.TransactionId())
 	if errors.Is(err, store.ErrNotFound) {
-		return nil
+		return d.recordReport(ctx, identity, transaction.Stopped{
+			ChargePoint: identity, Request: request, Response: conf,
+		})
 	}
 
 	if err != nil {

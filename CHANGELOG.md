@@ -8,6 +8,12 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+### Bug Fixes
+
+- A StopTransaction.req with a transactionId that the Central System does not
+  know, such as -1 (errata v4.0, item 3.18), gives a `transaction.Stopped`
+  event. The Charge Point got its answer, and the meterStop was lost.
+
 ### Build System
 
 - `scripts/release.sh` stops when the Full tests workflow did not pass for the
