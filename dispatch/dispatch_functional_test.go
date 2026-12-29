@@ -51,7 +51,8 @@ const (
 	// emptyConf is the CallResult of a .conf without fields.
 	emptyConf = `[3,"19223201",{}]`
 	// acceptedTag is the CallResult of a .conf with idTagInfo Accepted.
-	acceptedTag = `[3,"19223201",{"idTagInfo":{"status":"Accepted"}}]`
+	transactionStopped = "TransactionStopped"
+	acceptedTag        = `[3,"19223201",{"idTagInfo":{"status":"Accepted"}}]`
 )
 
 var (
@@ -397,7 +398,7 @@ func TestHandleCall_Transaction(t *testing.T) {
 
 	checkEvents(t, store,
 		"TransactionStarted", "TransactionMeterValuesRecorded",
-		"TransactionStopped")
+		transactionStopped)
 }
 
 // A Charge Point resends a StopTransaction.req whose conf it lost (OCPP
@@ -416,7 +417,7 @@ func TestHandleCall_StopTransactionResent(t *testing.T) {
 	mustHandle(t, dispatcher, ocpp16j.ActionStopTransaction, stopPayload,
 		acceptedTag)
 
-	checkEvents(t, store, "TransactionStarted", "TransactionStopped")
+	checkEvents(t, store, "TransactionStarted", transactionStopped)
 }
 
 // Without an answer of the Decider, StartTransaction and a
@@ -460,7 +461,7 @@ func TestHandleCall_StopTransactionUnknown(t *testing.T) {
 			`{"meterStop":2000,"timestamp":"2026-12-21T12:30:00Z",`+
 				`"transactionId":`+transactionId+`}`, emptyConf)
 
-		checkEvents(t, store, "TransactionStopped")
+		checkEvents(t, store, transactionStopped)
 	}
 }
 
