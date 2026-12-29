@@ -31,14 +31,14 @@ func handleSignCertificate(
 		return nil, fmt.Errorf("dispatch: SignCertificate.req: %w", err)
 	}
 
-	conf, answered := decide(ctx, dispatcher,
+	conf, fault := decide(ctx, dispatcher,
 		func(ctx context.Context, csms decider.Decider) (
 			signcertificate.Conf, error,
 		) {
 			return csms.SignCertificate(ctx, identity, request)
 		},
 	)
-	if answered {
+	if fault == nil {
 		return encode(conf)
 	}
 
@@ -49,5 +49,10 @@ func handleSignCertificate(
 		return nil, fmt.Errorf("dispatch: SignCertificate.conf: %w", err)
 	}
 
-	return encode(conf)
+	encoded, err := encode(conf)
+	if err != nil {
+		return nil, err
+	}
+
+	return encoded, faultOf(ocpp16j.ActionSignCertificate, fault)
 }

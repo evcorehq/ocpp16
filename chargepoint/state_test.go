@@ -190,8 +190,9 @@ func TestReportStatus(t *testing.T) {
 }
 
 // Section 4.9 and 6.47: a report older than the kept one does not
-// overwrite it, and gives no event.
-func TestReportStatus_OlderIgnored(t *testing.T) {
+// overwrite it. It still gives its event, because the Charge Point reported
+// it: a fault that was reported late must not get lost.
+func TestReportStatus_OlderKeepsState(t *testing.T) {
 	t.Parallel()
 
 	chargePoint, _ := chargepoint.New(identity).ReportStatus(
@@ -204,9 +205,7 @@ func TestReportStatus_OlderIgnored(t *testing.T) {
 		receivedAt(t).Add(time.Minute),
 	)
 
-	if reported != nil {
-		t.Errorf("ReportStatus() of an older report events = %v", reported)
-	}
+	checkOneEvent(t, reported, "ChargePointStatusReported")
 
 	report, _ := unchanged.Status(integer(t, connector))
 	if report.Request.Status() != types.ChargePointStatusCharging {

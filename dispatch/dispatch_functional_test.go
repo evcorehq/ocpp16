@@ -174,6 +174,42 @@ func (f fakeDecider) answer(ctx context.Context) error {
 	return f.err
 }
 
+// bootDecider answers a BootNotification.req with status.
+type bootDecider struct {
+	fakeDecider
+
+	status types.RegistrationStatus
+}
+
+func (b bootDecider) BootNotification(
+	context.Context, chargepoint.Identity, bootnotification.Req,
+) (bootnotification.Conf, error) {
+	seconds, _ := types.NewInteger(interval)
+	currentTime, _ := types.NewDateTime(centralSystemTime)
+
+	return bootnotification.NewConf(bootnotification.ConfFields{
+		CurrentTime: currentTime,
+		Interval:    seconds,
+		Status:      b.status,
+	})
+}
+
+// unknownVendor answers a DataTransfer.req with UnknownVendorId and data.
+type unknownVendor struct {
+	fakeDecider
+}
+
+func (unknownVendor) DataTransfer(
+	context.Context, chargepoint.Identity, datatransfer.Req,
+) (datatransfer.Conf, error) {
+	data := "why"
+
+	return datatransfer.NewConf(datatransfer.ConfFields{
+		Status: types.DataTransferStatusUnknownVendorId,
+		Data:   &data,
+	})
+}
+
 // failingStore is a store that cannot save a Charge Point.
 type failingStore struct {
 	*memstore.Store
@@ -279,6 +315,54 @@ func TestHandleCall_BootNotificationFallback(t *testing.T) {
 	}
 }
 
+// The Charge Point gets the fallback of the spec, and the caller gets the error
+// of the Decider, so that it can log why the CSMS gave no answer.
+func TestHandleCall_FallbackReportsDecider(t *testing.T) {
+	t.Parallel()
+
+	failing := &fakeDecider{err: errNoAnswer, block: false}
+
+	for action, payload := range map[ocpp16j.Action]string{
+		ocpp16j.ActionAuthorize:        `{"idTag":"B4A63CDF"}`,
+		ocpp16j.ActionBootNotification: bootPayload,
+		ocpp16j.ActionDataTransfer:     `{"vendorId":"com.example"}`,
+		ocpp16j.ActionSignCertificate:  `{"csr":"PEM"}`,
+		ocpp16j.ActionStartTransaction: startPayload,
+		ocpp16j.ActionStopTransaction:  stopPayload,
+	} {
+		_, err := handle(t, newDispatcher(memstore.New(), failing),
+			action, payload)
+		if !errors.Is(err, errNoAnswer) {
+			t.Errorf("%s: err = %v, want that of the Decider", action, err)
+		}
+	}
+}
+
+// "the data element SHALL not be present" in a DataTransfer.conf with status
+// UnknownVendorId (OCPP 1.6, section 4.3). Such an answer of the Decider
+// counts as no answer.
+func TestHandleCall_DataTransferUnknownVendorWithData(t *testing.T) {
+	t.Parallel()
+
+	store := memstore.New()
+
+	answer, err := dispatch.New(dispatch.Config{
+		Store:   store,
+		Decider: unknownVendor{fakeDecider: *answering()},
+		Now:     clock,
+	}).HandleCall(
+		context.Background(), chargePointId,
+		stationCall(t, ocpp16j.ActionDataTransfer,
+			`{"vendorId":"com.example"}`),
+	)
+	if err == nil {
+		t.Error("err = nil, want the reason")
+	}
+
+	isInternalError(t, answer)
+	checkEvents(t, store)
+}
+
 // Authorize.conf is the answer of the Decider (OCPP 1.6, section 4.1).
 func TestHandleCall_Authorize(t *testing.T) {
 	t.Parallel()
@@ -342,8 +426,8 @@ func TestHandleCall_DataTransferWithoutAnswer(t *testing.T) {
 	checkEvents(t, store)
 }
 
-// StatusNotification is stored as reported, and an older report changes
-// nothing (OCPP 1.6, section 4.9). The answer has no fields (section 6.48).
+// StatusNotification is stored as reported, and an older report gives only its
+// event (OCPP 1.6, section 4.9). The answer has no fields (section 6.48).
 func TestHandleCall_StatusNotification(t *testing.T) {
 	t.Parallel()
 
@@ -358,7 +442,8 @@ func TestHandleCall_StatusNotification(t *testing.T) {
 			`"timestamp":"2026-12-21T11:00:00Z"}`, emptyConf)
 
 	checkStatus(t, store, types.ChargePointStatusCharging)
-	checkEvents(t, store, "ChargePointStatusReported")
+	checkEvents(t, store,
+		"ChargePointStatusReported", "ChargePointStatusReported")
 }
 
 // The status of a diagnostics upload and of a firmware update is one event
@@ -622,7 +707,8 @@ func FuzzHandleCall(f *testing.F) {
 	})
 }
 
-// checkBoot checks the BootNotification.conf when the Decider is decider.
+// checkBoot checks the BootNotification.conf when the Decider is decider, and
+// that only a Decider that fails gives an error.
 func checkBoot(t *testing.T, decider *fakeDecider, want string) {
 	t.Helper()
 
@@ -634,8 +720,8 @@ func checkBoot(t *testing.T, decider *fakeDecider, want string) {
 		chargePointId,
 		stationCall(t, ocpp16j.ActionBootNotification, bootPayload),
 	)
-	if err != nil {
-		t.Fatal(err)
+	if (err != nil) != (decider != nil) {
+		t.Errorf("err = %v, want it only from the Decider", err)
 	}
 
 	if got := asText(t, answer); got != want {

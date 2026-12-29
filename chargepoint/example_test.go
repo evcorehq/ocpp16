@@ -82,8 +82,8 @@ func ExampleChargePoint_Boot() {
 }
 
 // A connector reports Charging, then a late StatusNotification.req with an
-// older timestamp reports Preparing. The older report does not overwrite
-// the newer one.
+// older timestamp reports Preparing. The older report gives an event, and
+// does not overwrite the newer one.
 func ExampleChargePoint_ReportStatus() {
 	const connector = 1
 
@@ -158,6 +158,6 @@ func ExampleChargePoint_ReportStatus() {
 	fmt.Println(report.Request.Status())
 	// Output:
 	// 1
-	// 0
+	// 1
 	// Charging
 }

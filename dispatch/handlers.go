@@ -37,15 +37,15 @@ func handleAuthorize(
 		return nil, fmt.Errorf("dispatch: Authorize.req: %w", err)
 	}
 
-	conf, answered := decide(ctx, dispatcher,
+	conf, err := decide(ctx, dispatcher,
 		func(ctx context.Context, csms decider.Decider) (
 			authorize.Conf, error,
 		) {
 			return csms.Authorize(ctx, identity, request)
 		},
 	)
-	if !answered {
-		return nil, fmt.Errorf("dispatch: Authorize: %w", errNoAnswer)
+	if err != nil {
+		return nil, fmt.Errorf("dispatch: Authorize: %w", err)
 	}
 
 	return encode(conf)
@@ -65,12 +65,80 @@ func handleBootNotification(
 		return nil, fmt.Errorf("dispatch: BootNotification.req: %w", err)
 	}
 
-	status, interval, err := dispatcher.bootAnswer(ctx, identity, request)
+	conf, fault := dispatcher.bootAnswer(ctx, identity, request)
+	if conf == nil {
+		return nil, fault
+	}
+
+	chargePoint, err := dispatcher.chargePoint(ctx, identity)
 	if err != nil {
 		return nil, err
 	}
 
-	now, err := dispatcher.currentTime()
+	chargePoint, booted, err := chargePoint.Boot(request, *conf)
+	if err != nil {
+		return nil, fmt.Errorf("dispatch: BootNotification: %w", err)
+	}
+
+	err = dispatcher.saveChargePoint(ctx, chargePoint, booted)
+	if err != nil {
+		return nil, err
+	}
+
+	encoded, err := encode(*conf)
+	if err != nil {
+		return nil, err
+	}
+
+	return encoded, fault
+}
+
+// bootAnswer returns the BootNotification.conf with the status and the interval
+// of the Decider, or with Pending and [BootRetryInterval] and the fault of the
+// Decider. It returns no BootNotification.conf when the Central System cannot
+// build one.
+func (d *Dispatcher) bootAnswer(
+	ctx context.Context,
+	identity chargepoint.Identity,
+	request bootnotification.Req,
+) (*bootnotification.Conf, error) {
+	answer, err := decide(ctx, d,
+		func(ctx context.Context, csms decider.Decider) (
+			bootnotification.Conf, error,
+		) {
+			return csms.BootNotification(ctx, identity, request)
+		},
+	)
+	if err == nil && !answer.Status().IsValid() {
+		err = fmt.Errorf("%w: %w", errNoAnswer,
+			chargepoint.ErrInvalidRegistrationStatus)
+	}
+
+	if err == nil {
+		return d.bootConf(answer.Status(), answer.Interval())
+	}
+
+	interval, invalid := types.NewInteger(BootRetryInterval)
+	if invalid != nil {
+		return nil, fmt.Errorf(
+			"dispatch: BootNotification interval: %w", invalid,
+		)
+	}
+
+	conf, invalid := d.bootConf(types.RegistrationStatusPending, interval)
+	if invalid != nil {
+		return nil, invalid
+	}
+
+	return conf, faultOf(ocpp16j.ActionBootNotification, err)
+}
+
+// bootConf returns the BootNotification.conf with the current time.
+func (d *Dispatcher) bootConf(
+	status types.RegistrationStatus,
+	interval types.Integer,
+) (*bootnotification.Conf, error) {
+	now, err := d.currentTime()
 	if err != nil {
 		return nil, err
 	}
@@ -84,50 +152,7 @@ func handleBootNotification(
 		return nil, fmt.Errorf("dispatch: BootNotification.conf: %w", err)
 	}
 
-	chargePoint, err := dispatcher.chargePoint(ctx, identity)
-	if err != nil {
-		return nil, err
-	}
-
-	chargePoint, booted, err := chargePoint.Boot(request, conf)
-	if err != nil {
-		return nil, fmt.Errorf("dispatch: BootNotification: %w", err)
-	}
-
-	err = dispatcher.saveChargePoint(ctx, chargePoint, booted)
-	if err != nil {
-		return nil, err
-	}
-
-	return encode(conf)
-}
-
-// bootAnswer returns the status and the interval of the BootNotification.conf:
-// those of the Decider, or Pending and [BootRetryInterval].
-func (d *Dispatcher) bootAnswer(
-	ctx context.Context,
-	identity chargepoint.Identity,
-	request bootnotification.Req,
-) (types.RegistrationStatus, types.Integer, error) {
-	conf, answered := decide(ctx, d,
-		func(ctx context.Context, csms decider.Decider) (
-			bootnotification.Conf, error,
-		) {
-			return csms.BootNotification(ctx, identity, request)
-		},
-	)
-	if answered && conf.Status().IsValid() {
-		return conf.Status(), conf.Interval(), nil
-	}
-
-	interval, err := types.NewInteger(BootRetryInterval)
-	if err != nil {
-		return "", types.Integer{}, fmt.Errorf(
-			"dispatch: BootNotification interval: %w", err,
-		)
-	}
-
-	return types.RegistrationStatusPending, interval, nil
+	return &conf, nil
 }
 
 // handleDataTransfer answers a DataTransfer.req (OCPP 1.6, section 4.3) and
@@ -141,7 +166,8 @@ func (d *Dispatcher) bootAnswer(
 // it SHALL return a status 'UnknownVendor' and the data element SHALL not
 // be present" (section 4.3; the enum value is UnknownVendorId, section
 // 7.23). A Decider that is set but gives no answer gets the fallback of
-// ADR 0017: CALLERROR InternalError.
+// ADR 0017: CALLERROR InternalError. So does a Decider that answers
+// UnknownVendorId with data, which the same section forbids.
 func handleDataTransfer(
 	ctx context.Context,
 	dispatcher *Dispatcher,
@@ -193,16 +219,21 @@ func (d *Dispatcher) dataTransferAnswer(
 		return conf, nil
 	}
 
-	conf, answered := decide(ctx, d,
+	conf, err := decide(ctx, d,
 		func(ctx context.Context, csms decider.Decider) (
 			datatransfer.Conf, error,
 		) {
 			return csms.DataTransfer(ctx, identity, request)
 		},
 	)
-	if !answered {
+	if err == nil && conf.Data() != nil &&
+		conf.Status() == types.DataTransferStatusUnknownVendorId {
+		err = fmt.Errorf("%w: %w", errNoAnswer, errUnknownVendorData)
+	}
+
+	if err != nil {
 		return datatransfer.Conf{}, fmt.Errorf(
-			"dispatch: DataTransfer: %w", errNoAnswer,
+			"dispatch: DataTransfer: %w", err,
 		)
 	}
 
@@ -318,15 +349,15 @@ func handleStartTransaction(
 		return nil, fmt.Errorf("dispatch: StartTransaction.req: %w", err)
 	}
 
-	idTagInfo, answered := decide(ctx, dispatcher,
+	idTagInfo, err := decide(ctx, dispatcher,
 		func(ctx context.Context, csms decider.Decider) (
 			types.IdTagInfo, error,
 		) {
 			return csms.StartTransaction(ctx, identity, request)
 		},
 	)
-	if !answered {
-		return nil, fmt.Errorf("dispatch: StartTransaction: %w", errNoAnswer)
+	if err != nil {
+		return nil, fmt.Errorf("dispatch: StartTransaction: %w", err)
 	}
 
 	transactionId, err := dispatcher.store.NextTransactionId(ctx)
@@ -353,8 +384,8 @@ func handleStartTransaction(
 }
 
 // handleStatusNotification records a StatusNotification.req (OCPP 1.6,
-// section 4.9). A report older than the stored one changes nothing and is
-// not saved. The answer has no fields (section 6.48).
+// section 4.9). A report older than the stored one does not replace it, and
+// still gives its event. The answer has no fields (section 6.48).
 //
 // The time of receipt is the Dispatcher's clock. A frame that the gateway
 // held while the core was away arrives later than the Charge Point sent it,
@@ -377,11 +408,10 @@ func handleStatusNotification(
 	}
 
 	chargePoint, reported := chargePoint.ReportStatus(request, dispatcher.now())
-	if reported != nil {
-		err = dispatcher.saveChargePoint(ctx, chargePoint, reported...)
-		if err != nil {
-			return nil, err
-		}
+
+	err = dispatcher.saveChargePoint(ctx, chargePoint, reported...)
+	if err != nil {
+		return nil, err
 	}
 
 	return encode(statusnotification.NewConf())
@@ -430,16 +460,16 @@ func (d *Dispatcher) stopAnswer(
 	var idTagInfo *types.IdTagInfo
 
 	if request.IdTag() != nil {
-		info, answered := decide(ctx, d,
+		info, err := decide(ctx, d,
 			func(ctx context.Context, csms decider.Decider) (
 				types.IdTagInfo, error,
 			) {
 				return csms.StopTransaction(ctx, identity, request)
 			},
 		)
-		if !answered {
+		if err != nil {
 			return stoptransaction.Conf{}, fmt.Errorf(
-				"dispatch: StopTransaction: %w", errNoAnswer,
+				"dispatch: StopTransaction: %w", err,
 			)
 		}
 

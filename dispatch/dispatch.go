@@ -79,7 +79,8 @@ func New(config Config) *Dispatcher {
 }
 
 // handler answers the Call of one Action and returns the Payload of the
-// CallResult.
+// CallResult. An error with a Payload is the fault of the Decider behind a
+// fallback. An error without one refuses the Call.
 type handler func(
 	ctx context.Context,
 	dispatcher *Dispatcher,
@@ -92,8 +93,9 @@ type handler func(
 // UniqueId of the Call (OCPP-J 1.6, section 4.1.4).
 //
 // The message is always set. When the answer is a CallError because the
-// Central System failed, such as a fault of the store, the error tells the
-// caller why, so that it can log it. A CallError for a fault of the Charge
+// Central System failed, such as a fault of the store, or when it is a fallback
+// because the Decider failed, the error tells the caller why, so that it can
+// log it. A CallError for a fault of the Charge
 // Point, such as a Payload that breaks a rule, comes with a nil error. The
 // store then has a [chargepoint.CallRefused] event with the Payload.
 //
@@ -108,9 +110,9 @@ func (d *Dispatcher) HandleCall(
 		return d.refuseAction(ctx, identity, call)
 	}
 
-	payload, err := handle(ctx, d, identity, call.Payload())
-	if err != nil {
-		return d.refuse(ctx, identity, call, err)
+	payload, fault := handle(ctx, d, identity, call.Payload())
+	if payload == nil {
+		return d.refuse(ctx, identity, call, fault)
 	}
 
 	result, err := ocpp16j.NewCallResult(call.UniqueId(), payload)
@@ -121,7 +123,7 @@ func (d *Dispatcher) HandleCall(
 		)
 	}
 
-	return result, nil
+	return result, fault
 }
 
 // handlers returns the handler of each Action that the Dispatcher answers.
@@ -241,27 +243,41 @@ func newCallError(
 }
 
 // decide calls ask with the Decider and a context that ends after
-// [DeciderTimeout]. It returns false when no Decider is set or the Decider
-// gives no answer, and the caller sends the fallback.
+// [DeciderTimeout]. It returns [errNoDecider] when no Decider is set, and an
+// error that wraps [errNoAnswer] and the error of the Decider when it gives no
+// answer. The caller then sends the fallback.
 //
 //nolint:ireturn // A is the answer type of one Decider method.
 func decide[A any](
 	ctx context.Context,
 	dispatcher *Dispatcher,
 	ask func(ctx context.Context, csms decider.Decider) (A, error),
-) (A, bool) {
-	var answer A
-
+) (A, error) {
 	if dispatcher.decider == nil {
-		return answer, false
+		var none A
+
+		return none, errNoDecider
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, DeciderTimeout)
 	defer cancel()
 
 	answer, err := ask(ctx, dispatcher.decider)
+	if err != nil {
+		return answer, fmt.Errorf("%w: %w", errNoAnswer, err)
+	}
 
-	return answer, err == nil
+	return answer, nil
+}
+
+// faultOf returns the fault that the caller of the Dispatcher gets with the
+// fallback of action. A Central System without a Decider has no fault.
+func faultOf(action ocpp16j.Action, err error) error {
+	if errors.Is(err, errNoDecider) {
+		return nil
+	}
+
+	return fmt.Errorf("dispatch: %s: %w", action, err)
 }
 
 // currentTime returns the current time of the Central System as a
@@ -275,6 +291,14 @@ func (d *Dispatcher) currentTime() (types.DateTime, error) {
 	return now, nil
 }
 
-// errNoAnswer is the fault behind CALLERROR InternalError when the Decider
-// gives no answer and the spec defines no fallback (ADR 0017).
-var errNoAnswer = errors.New("dispatch: no answer from the Decider")
+var (
+	// errNoDecider is the reason for a fallback when no Decider is set.
+	errNoDecider = errors.New("no Decider is set")
+	// errNoAnswer is the reason for a fallback, or for CALLERROR InternalError
+	// where the spec defines none (ADR 0017), when the Decider gives no answer.
+	errNoAnswer = errors.New("no answer from the Decider")
+	// errUnknownVendorData is the reason why a DataTransfer.conf of the Decider
+	// counts as no answer.
+	errUnknownVendorData = errors.New("data: must not be present with " +
+		"status UnknownVendorId (OCPP 1.6, section 4.3)")
+)
