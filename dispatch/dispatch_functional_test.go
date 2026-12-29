@@ -32,8 +32,11 @@ const (
 	// centralSystemTime is the clock of the Central System in the tests.
 	centralSystemTime = "2026-12-21T13:00:00Z"
 	// mismatch is the message of a test that compares two values.
-	mismatch     = "got %s\nwant %s"
-	bootPayload  = `{"chargePointVendor":"VendorX","chargePointModel":"ModelY"}`
+	mismatch      = "got %s\nwant %s"
+	vendorPayload = `{"vendorId":"com.example"}`
+	tagPayload    = `{"idTag":"B4A63CDF"}`
+	bootPayload   = `{"chargePointVendor":"VendorX",` +
+		`"chargePointModel":"ModelY"}`
 	startPayload = `{"connectorId":1,"idTag":"B4A63CDF","meterStart":0,` +
 		`"timestamp":"2026-12-21T12:00:00Z"}`
 	stopPayload = `{"idTag":"B4A63CDF","meterStop":2000,` +
@@ -323,9 +326,9 @@ func TestHandleCall_FallbackReportsDecider(t *testing.T) {
 	failing := &fakeDecider{err: errNoAnswer, block: false}
 
 	for action, payload := range map[ocpp16j.Action]string{
-		ocpp16j.ActionAuthorize:        `{"idTag":"B4A63CDF"}`,
+		ocpp16j.ActionAuthorize:        tagPayload,
 		ocpp16j.ActionBootNotification: bootPayload,
-		ocpp16j.ActionDataTransfer:     `{"vendorId":"com.example"}`,
+		ocpp16j.ActionDataTransfer:     vendorPayload,
 		ocpp16j.ActionSignCertificate:  `{"csr":"PEM"}`,
 		ocpp16j.ActionStartTransaction: startPayload,
 		ocpp16j.ActionStopTransaction:  stopPayload,
@@ -353,7 +356,7 @@ func TestHandleCall_DataTransferUnknownVendorWithData(t *testing.T) {
 	}).HandleCall(
 		context.Background(), chargePointId,
 		stationCall(t, ocpp16j.ActionDataTransfer,
-			`{"vendorId":"com.example"}`),
+			vendorPayload),
 	)
 	if err == nil {
 		t.Error("err = nil, want the reason")
@@ -368,7 +371,7 @@ func TestHandleCall_Authorize(t *testing.T) {
 	t.Parallel()
 
 	mustHandle(t, newDispatcher(memstore.New(), answering()),
-		ocpp16j.ActionAuthorize, `{"idTag":"B4A63CDF"}`, acceptedTag)
+		ocpp16j.ActionAuthorize, tagPayload, acceptedTag)
 }
 
 // DataTransfer passes through untouched: the Decider's answer goes back,
@@ -404,10 +407,8 @@ func TestHandleCall_DataTransfer(t *testing.T) {
 func TestHandleCall_DataTransferWithoutAnswer(t *testing.T) {
 	t.Parallel()
 
-	payload := `{"vendorId":"com.example"}`
-
 	mustHandle(t, newDispatcher(memstore.New(), nil),
-		ocpp16j.ActionDataTransfer, payload,
+		ocpp16j.ActionDataTransfer, vendorPayload,
 		`[3,"19223201",{"status":"UnknownVendorId"}]`)
 
 	store := memstore.New()
@@ -416,7 +417,7 @@ func TestHandleCall_DataTransferWithoutAnswer(t *testing.T) {
 		store, &fakeDecider{err: errNoAnswer, block: false},
 	).HandleCall(
 		context.Background(), chargePointId,
-		stationCall(t, ocpp16j.ActionDataTransfer, payload),
+		stationCall(t, ocpp16j.ActionDataTransfer, vendorPayload),
 	)
 	if err == nil {
 		t.Error("err = nil, want the reason")
@@ -679,7 +680,7 @@ func FuzzHandleCall(f *testing.F) {
 	f.Add(string(ocpp16j.ActionStartTransaction), startPayload)
 	f.Add(string(ocpp16j.ActionStopTransaction), stopPayload)
 	f.Add(string(ocpp16j.ActionMeterValues), meterPayload)
-	f.Add(string(ocpp16j.ActionAuthorize), `{"idTag":"B4A63CDF"}`)
+	f.Add(string(ocpp16j.ActionAuthorize), tagPayload)
 	f.Add(string(ocpp16j.ActionHeartbeat), `{}`)
 	f.Add(string(ocpp16j.ActionStatusNotification), `{"connectorId":-1}`)
 	f.Add(string(ocpp16j.ActionDataTransfer), `{"vendorId":""}`)

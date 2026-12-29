@@ -26,6 +26,7 @@ const (
 	connector      = 1
 	otherConnector = 2
 
+	statusReported  = "ChargePointStatusReported"
 	eventNameFormat = "EventName() = %q"
 	oneEvent        = 1
 )
@@ -165,7 +166,7 @@ func TestReportStatus(t *testing.T) {
 		receivedAt(t),
 	)
 
-	checkOneEvent(t, reported, "ChargePointStatusReported")
+	checkOneEvent(t, reported, statusReported)
 
 	for _, event := range reported {
 		statusEvent, isStatus := event.(chargepoint.StatusReported)
@@ -205,7 +206,7 @@ func TestReportStatus_OlderKeepsState(t *testing.T) {
 		receivedAt(t).Add(time.Minute),
 	)
 
-	checkOneEvent(t, reported, "ChargePointStatusReported")
+	checkOneEvent(t, reported, statusReported)
 
 	report, _ := unchanged.Status(integer(t, connector))
 	if report.Request.Status() != types.ChargePointStatusCharging {
@@ -233,7 +234,7 @@ func TestReportStatus_NewerOrSameTimeReplaces(t *testing.T) {
 		receivedAt(t),
 	)
 
-	checkOneEvent(t, reported, "ChargePointStatusReported")
+	checkOneEvent(t, reported, statusReported)
 
 	report, _ := chargePoint.Status(integer(t, connector))
 	if report.Request.Status() != types.ChargePointStatusSuspendedEV {

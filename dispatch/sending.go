@@ -7,6 +7,7 @@ import (
 
 	"github.com/evcorehq/ocpp16/chargepoint"
 	"github.com/evcorehq/ocpp16j"
+	types "github.com/evcorehq/ocpp16types"
 )
 
 // ErrNotAccepted reports a CALL that the Central System may not send, because
@@ -34,9 +35,26 @@ func (d *Dispatcher) Sending(
 		return err
 	}
 
-	if !chargePoint.MayReceive(call.Action()) {
+	if !mayReceive(chargePoint.RegistrationStatus(), call.Action()) {
 		return fmt.Errorf("%w: %s", ErrNotAccepted, call.Action())
 	}
 
 	return nil
+}
+
+// mayReceive reports whether the Central System may send a CALL with the Action
+// to a Charge Point with the registration status (section 4.2). While Rejected,
+// "the Central System SHOULD NOT initiate any" message. While Pending,
+// RemoteStartTransaction.req and RemoteStopTransaction.req are not allowed.
+func mayReceive(status types.RegistrationStatus, action ocpp16j.Action) bool {
+	//nolint:exhaustive // Every other status allows every CALL.
+	switch status {
+	case types.RegistrationStatusRejected:
+		return false
+	case types.RegistrationStatusPending:
+		return action != ocpp16j.ActionRemoteStartTransaction &&
+			action != ocpp16j.ActionRemoteStopTransaction
+	default:
+		return true
+	}
 }
