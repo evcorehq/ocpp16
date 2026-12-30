@@ -68,7 +68,7 @@ func (d *Dispatcher) Answered(
 func (d *Dispatcher) completed(
 	ctx context.Context,
 	before chargepoint.ChargePoint,
-	action ocpp16j.Action,
+	call ocpp16j.Call,
 ) error {
 	if before.RegistrationStatus() != types.RegistrationStatusPending {
 		return nil
@@ -79,7 +79,7 @@ func (d *Dispatcher) completed(
 		return err
 	}
 
-	chargePoint, changed := chargePoint.Sent(action)
+	chargePoint, changed := chargePoint.Sent(messageOf(call))
 	if !changed {
 		return nil
 	}
@@ -90,6 +90,21 @@ func (d *Dispatcher) completed(
 	}
 
 	return nil
+}
+
+// messageOf returns what a CALL of the Charge Point is about. It leaves out a
+// connectorId that it cannot read: the handler refuses a payload that breaks a
+// rule.
+func messageOf(call ocpp16j.Call) chargepoint.Message {
+	var fields struct {
+		ConnectorId *int32 `json:"connectorId"`
+	}
+
+	_ = json.Unmarshal(call.Payload(), &fields)
+
+	return chargepoint.Message{
+		Action: call.Action(), ConnectorId: fields.ConnectorId,
+	}
 }
 
 // instructs reports whether a CALL with the Action can ask the Charge Point for
@@ -119,8 +134,9 @@ func isAccepted(answer ocpp16j.Message) bool {
 // asks for no message.
 func askedFor(call ocpp16j.Call) (chargepoint.Instruction, error) {
 	instruction := chargepoint.Instruction{
-		MessageId: call.UniqueId().String(), Action: "",
-		Once: false, Accepted: false,
+		MessageId: call.UniqueId().String(),
+		Message:   chargepoint.Message{Action: "", ConnectorId: nil},
+		Once:      false, Accepted: false,
 	}
 
 	//nolint:exhaustive // Every other Action asks for no message.
@@ -136,10 +152,10 @@ func askedFor(call ocpp16j.Call) (chargepoint.Instruction, error) {
 		}
 
 		// Each value is the name of its Action (section 7.32).
-		instruction.Action = ocpp16j.Action(request.RequestedMessage())
-		instruction.Once = isOnce(
-			instruction.Action, request.ConnectorId() != nil,
+		instruction.Message = about(
+			ocpp16j.Action(request.RequestedMessage()), request.ConnectorId(),
 		)
+		instruction.Once = isOnce(instruction.Message)
 	case ocpp16j.ActionExtendedTriggerMessage:
 		request, err := ocpp16j.DecodePayload[extendedtriggermessage.Req](
 			call.Payload(),
@@ -150,14 +166,28 @@ func askedFor(call ocpp16j.Call) (chargepoint.Instruction, error) {
 			)
 		}
 
-		instruction.Action = askedForExtended(request.RequestedMessage())
-		instruction.Once = isOnce(
-			instruction.Action, request.ConnectorId() != nil,
+		instruction.Message = about(
+			askedForExtended(request.RequestedMessage()),
+			request.ConnectorId(),
 		)
+		instruction.Once = isOnce(instruction.Message)
 	default:
 	}
 
 	return instruction, nil
+}
+
+// about returns the message with the Action for the connector, or for every one
+// when connectorId is nil.
+func about(
+	action ocpp16j.Action, connectorId *types.Integer,
+) chargepoint.Message {
+	message := chargepoint.Message{Action: action, ConnectorId: nil}
+	if connectorId != nil {
+		message.ConnectorId = new(connectorId.Value())
+	}
+
+	return message
 }
 
 // askedForExtended returns the Action of the message that an
@@ -179,13 +209,13 @@ func askedForExtended(message types.MessageTriggerEnumType) ocpp16j.Action {
 // connectorId, it asks for the messages of "all allowed connectorId values"
 // (section 5.17). A Charge Point may repeat a SignCertificate.req (Security
 // Whitepaper, A02.FR.17).
-func isOnce(action ocpp16j.Action, hasConnector bool) bool {
+func isOnce(message chargepoint.Message) bool {
 	//nolint:exhaustive // Every other message is sent once.
-	switch action {
+	switch message.Action {
 	case ocpp16j.ActionSignCertificate:
 		return false
 	case ocpp16j.ActionMeterValues, ocpp16j.ActionStatusNotification:
-		return hasConnector
+		return message.ConnectorId != nil
 	default:
 		return true
 	}

@@ -4,6 +4,7 @@ package chargepoint_test
 
 import (
 	"errors"
+	"strconv"
 	"testing"
 
 	"github.com/evcorehq/ocpp16/chargepoint"
@@ -148,10 +149,17 @@ func TestBoot_InvalidStatus(t *testing.T) {
 	}
 }
 
+// heartbeat returns the message Heartbeat.req, which names no connector.
+func heartbeat() chargepoint.Message {
+	return chargepoint.Message{
+		Action: ocpp16j.ActionHeartbeat, ConnectorId: nil,
+	}
+}
+
 // told returns the instruction to send a Heartbeat.req.
 func told(once bool) chargepoint.Instruction {
 	return chargepoint.Instruction{
-		MessageId: callId, Action: ocpp16j.ActionHeartbeat,
+		MessageId: callId, Message: heartbeat(),
 		Once: once, Accepted: false,
 	}
 }
@@ -161,7 +169,7 @@ func told(once bool) chargepoint.Instruction {
 func TestChargePoint_Trigger(t *testing.T) {
 	t.Parallel()
 
-	const asked = ocpp16j.ActionHeartbeat
+	asked := heartbeat()
 
 	pending := bootedWith(t, types.RegistrationStatusPending)
 	rejected := bootedWith(t, types.RegistrationStatusRejected)
@@ -197,7 +205,7 @@ func TestChargePoint_Trigger(t *testing.T) {
 func TestChargePoint_Sent(t *testing.T) {
 	t.Parallel()
 
-	const asked = ocpp16j.ActionHeartbeat
+	asked := heartbeat()
 
 	for _, once := range []bool{true, false} {
 		instructed, _ := bootedWith(t, types.RegistrationStatusPending).
@@ -211,6 +219,63 @@ func TestChargePoint_Sent(t *testing.T) {
 	}
 }
 
+// A trigger for one connector does not cover another one (section 5.17).
+func TestChargePoint_MaySend_connector(t *testing.T) {
+	t.Parallel()
+
+	const one, two = int32(1), int32(2)
+
+	status := func(connectorId *int32) chargepoint.Message {
+		return chargepoint.Message{
+			Action:      ocpp16j.ActionStatusNotification,
+			ConnectorId: connectorId,
+		}
+	}
+
+	pending := bootedWith(t, types.RegistrationStatusPending)
+
+	for name, test := range map[string]struct {
+		asked, sent *int32
+		want        bool
+	}{
+		"the connector":     {new(one), new(one), true},
+		"another connector": {new(one), new(two), false},
+		"every connector":   {nil, new(two), true},
+		"no connector":      {new(one), nil, true},
+	} {
+		instructed, _ := pending.Trigger(chargepoint.Instruction{
+			MessageId: callId, Message: status(test.asked),
+			Once: true, Accepted: false,
+		}).Accept(callId)
+
+		if got := instructed.MaySend(status(test.sent)); got != test.want {
+			t.Errorf("%s: got %t, want %t", name, got, test.want)
+		}
+
+		_, changed := instructed.Sent(status(test.sent))
+		if changed != test.want {
+			t.Errorf("%s: ended %t, want %t", name, changed, test.want)
+		}
+	}
+}
+
+// A message ID can come again on a new connection. The answer then belongs to
+// the new CALL.
+func TestChargePoint_Trigger_sameMessageId(t *testing.T) {
+	t.Parallel()
+
+	firmware := told(true)
+	firmware.Action = ocpp16j.ActionFirmwareStatusNotification
+
+	instructed, _ := bootedWith(t, types.RegistrationStatusPending).
+		Trigger(told(true)).Trigger(firmware).Accept(callId)
+
+	if instructed.MaySend(heartbeat()) ||
+		!instructed.MaySend(firmware.Message) {
+		t.Errorf("the instructions are %+v", instructed.Triggered())
+	}
+}
+
 // A Charge Point that never answers does not fill the store.
 func TestChargePoint_Trigger_bounded(t *testing.T) {
 	t.Parallel()
@@ -218,8 +283,11 @@ func TestChargePoint_Trigger_bounded(t *testing.T) {
 	const calls, most = 100, 64
 
 	pending := bootedWith(t, types.RegistrationStatusPending)
-	for range calls {
-		pending = pending.Trigger(told(true))
+
+	for call := range calls {
+		instruction := told(true)
+		instruction.MessageId = strconv.Itoa(call)
+		pending = pending.Trigger(instruction)
 	}
 
 	if got := len(pending.Triggered()); got != most {

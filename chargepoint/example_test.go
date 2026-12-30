@@ -192,15 +192,16 @@ func ExampleChargePoint_MaySend() {
 		return
 	}
 
-	fmt.Println(pending.MaySend(ocpp16j.ActionHeartbeat))
+	heartbeat := chargepoint.Message{Action: ocpp16j.ActionHeartbeat}
+	fmt.Println(pending.MaySend(heartbeat))
 
 	// The Central System sends a TriggerMessage.req, and the Charge Point
 	// accepts it.
 	asked := pending.Trigger(chargepoint.Instruction{
-		MessageId: "19223201", Action: ocpp16j.ActionHeartbeat, Once: true,
+		MessageId: "19223201", Message: heartbeat, Once: true,
 	})
 	asked, _ = asked.Accept("19223201")
-	fmt.Println(asked.MaySend(ocpp16j.ActionHeartbeat))
+	fmt.Println(asked.MaySend(heartbeat))
 	// Output:
 	// false
 	// true

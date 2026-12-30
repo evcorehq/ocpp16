@@ -29,6 +29,9 @@ with the section names of Conventional Changelog. The project follows
   message without end. Call the new `Dispatcher.Answered` with each answer of
   the Charge Point. `ChargePoint.Triggered` returns the new type `Instruction`,
   and a store must keep all of its fields.
+- **BREAKING:** `ChargePoint.MaySend` takes the new type `Message`. A trigger
+  for one connector does not let the Charge Point send the message of another
+  one.
 - A message that was triggered stays allowed when the station boots again and
   gets the status Pending again. Before, the rest of a report got SecurityError.
 
