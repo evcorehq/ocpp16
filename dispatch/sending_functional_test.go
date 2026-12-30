@@ -202,7 +202,7 @@ func TestDispatcher_HandleCall_triggered(t *testing.T) {
 		taken   takenTwice
 	}{
 		"same": {
-			trigger, `"Heartbeat"`, ocpp16j.ActionHeartbeat, noFields, once,
+			trigger, heartbeat, ocpp16j.ActionHeartbeat, noFields, once,
 		},
 		"another": {
 			trigger, `"StatusNotification"`, ocpp16j.ActionHeartbeat, noFields,
@@ -261,6 +261,9 @@ func takesTwice(
 		second: takes(t, dispatcher, action, payload),
 	}
 }
+
+// heartbeat is the message of a trigger for a Heartbeat.
+const heartbeat = `"Heartbeat"`
 
 // willSend is the status of a Charge Point that accepts a trigger.
 const willSend = "Accepted"
@@ -331,7 +334,7 @@ func TestDispatcher_Answered(t *testing.T) {
 			t.Parallel()
 
 			dispatcher := registered(t, types.RegistrationStatusPending)
-			ask(t, dispatcher, trigger, `"Heartbeat"`)
+			ask(t, dispatcher, trigger, heartbeat)
 			answered(t, dispatcher, test.action, test.status)
 
 			got := takes(t, dispatcher, ocpp16j.ActionHeartbeat, noFields)
@@ -339,6 +342,29 @@ func TestDispatcher_Answered(t *testing.T) {
 				t.Errorf("taken %t, want %t", got, test.taken)
 			}
 		})
+	}
+}
+
+// A CALL with the message ID of an unanswered trigger ends it, also when the
+// CALL asks for no message. Its late answer lets nothing in.
+func TestDispatcher_Sending_sameMessageId(t *testing.T) {
+	t.Parallel()
+
+	dispatcher := registered(t, types.RegistrationStatusPending)
+	ask(t, dispatcher, ocpp16j.ActionTriggerMessage, heartbeat)
+
+	err := dispatcher.Sending(
+		context.Background(), chargePointId,
+		stationCall(t, ocpp16j.ActionReset, `{"type":"Soft"}`),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	answered(t, dispatcher, "", willSend)
+
+	if takes(t, dispatcher, ocpp16j.ActionHeartbeat, noFields) {
+		t.Error("the answer to the Reset let a Heartbeat in")
 	}
 }
 

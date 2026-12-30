@@ -57,6 +57,13 @@ type Instruction struct {
 	Accepted bool `json:"accepted"`
 }
 
+// clone returns a copy that shares no value with i.
+func (i Instruction) clone() Instruction {
+	i.ConnectorId = cloned(i.ConnectorId)
+
+	return i
+}
+
 // Trigger returns the Charge Point after the Central System told it to send a
 // message. It matters only while the registration status is Pending; otherwise
 // Trigger returns c unchanged. The Charge Point may send the message once it
@@ -68,18 +75,28 @@ func (c ChargePoint) Trigger(instruction Instruction) ChargePoint {
 		return c
 	}
 
-	kept := append(slices.DeleteFunc(
+	kept := slices.DeleteFunc(
 		slices.Clone(c.triggered), awaits(instruction.MessageId),
-	), instruction)
-	if len(kept) > maxInstructions {
+	)
+	if len(kept) >= maxInstructions {
 		// What the station accepted goes last.
 		oldest := max(slices.IndexFunc(kept, isUnanswered), first)
 		kept = slices.Delete(kept, oldest, oldest+one)
 	}
 
+	kept = append(kept, instruction.clone())
 	c.triggered = kept
 
 	return c
+}
+
+// cloned returns a pointer to a copy of the value, or nil when there is none.
+func cloned(value *int32) *int32 {
+	if value == nil {
+		return nil
+	}
+
+	return new(*value)
 }
 
 // isUnanswered reports whether an instruction has no answer yet.
@@ -90,7 +107,12 @@ func isUnanswered(kept Instruction) bool {
 // Triggered returns the instructions that the Charge Point has not completed,
 // in the order of [ChargePoint.Trigger].
 func (c ChargePoint) Triggered() []Instruction {
-	return slices.Clone(c.triggered)
+	triggered := slices.Clone(c.triggered)
+	for index, instruction := range triggered {
+		triggered[index] = instruction.clone()
+	}
+
+	return triggered
 }
 
 // Accept returns the Charge Point after it accepted the CALL with the message

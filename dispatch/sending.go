@@ -67,7 +67,9 @@ func (d *Dispatcher) Sending(
 	}
 }
 
-// trigger notes the message that call asks a pending Charge Point for.
+// trigger notes the message that call asks a pending Charge Point for. An
+// unanswered instruction of an earlier CALL with the same message ID is over,
+// also when call asks for no message.
 func (d *Dispatcher) trigger(
 	ctx context.Context,
 	chargePoint chargepoint.ChargePoint,
@@ -78,11 +80,16 @@ func (d *Dispatcher) trigger(
 		return err
 	}
 
-	if instruction.Action == "" {
+	chargePoint, changed := chargePoint.Refuse(call.UniqueId().String())
+	if instruction.Action != "" {
+		chargePoint, changed = chargePoint.Trigger(instruction), true
+	}
+
+	if !changed {
 		return nil
 	}
 
-	err = d.store.SaveChargePoint(ctx, chargePoint.Trigger(instruction))
+	err = d.store.SaveChargePoint(ctx, chargePoint)
 	if err != nil {
 		return fmt.Errorf("dispatch: save: %w", err)
 	}
