@@ -412,7 +412,9 @@ func handleStatusNotification(
 		return nil, err
 	}
 
-	chargePoint, reported := chargePoint.ReportStatus(request, dispatcher.now())
+	chargePoint, reported := chargePoint.ReportStatus(
+		request, dispatcher.receivedAt(),
+	)
 
 	err = dispatcher.saveChargePoint(ctx, chargePoint, reported...)
 	if err != nil {
@@ -597,9 +599,9 @@ func (d *Dispatcher) saveTransaction(
 	return nil
 }
 
-// record returns the event with the time of receipt: the Dispatcher's clock.
+// record returns the event with the time of receipt.
 func (d *Dispatcher) record(event events.Event) events.Record {
-	return events.Record{Event: event, ReceivedAt: d.now()}
+	return events.Record{Event: event, ReceivedAt: d.receivedAt()}
 }
 
 // encode returns the Payload of a confirmation. One that breaks a rule of the

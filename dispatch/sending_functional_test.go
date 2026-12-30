@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/evcorehq/ocpp16/chargepoint"
 	"github.com/evcorehq/ocpp16/dispatch"
@@ -47,7 +48,8 @@ func registered(
 		Decider: bootDecider{
 			fakeDecider: *answering(), status: status,
 		},
-		Now: clock,
+		Now:        clock,
+		ReceivedAt: time.Time{},
 	})
 	if status == "" {
 		return dispatcher
