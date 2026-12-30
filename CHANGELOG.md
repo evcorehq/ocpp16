@@ -10,8 +10,8 @@ with the section names of Conventional Changelog. The project follows
 
 ### Features
 
-- `outbound.CheckCall` applies the rules of `outbound.NewCall` to a Call that
-  another program built, for example the CSMS.
+- `outbound.CheckCall` checks a Call that another program built, for example the
+  CSMS: its Action, its fields and the rules of `outbound.NewCall`.
 - `chargepoint.ChargePoint` has `Trigger`, `Triggered` and `MaySend`. A store
   must keep `Triggered`: it restores it with `Trigger`, after `Boot`.
 

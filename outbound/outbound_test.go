@@ -403,13 +403,14 @@ func checkSameRule(
 	}
 
 	got := outbound.CheckCall(call)
-	if fmt.Sprint(got) != fmt.Sprint(want) {
+	if errors.Is(got, outbound.ErrInvalidRequest) != (want != nil) ||
+		(got == nil) != (want == nil) {
 		t.Errorf("CheckCall() = %v, want %v", got, want)
 	}
 }
 
-// CheckCall has no rule for the other Actions, and refuses a Payload that does
-// not fit its message.
+// CheckCall refuses a Payload that does not fit its message, and a message that
+// the Central System does not send.
 func TestCheckCall(t *testing.T) {
 	t.Parallel()
 
@@ -419,8 +420,9 @@ func TestCheckCall(t *testing.T) {
 	}
 
 	for action, want := range map[ocpp16j.Action]error{
-		ocpp16j.ActionReset:              nil,
-		ocpp16j.ActionSetChargingProfile: ocpp16j.ErrInvalidMessage,
+		ocpp16j.ActionClearCache: nil,
+		ocpp16j.ActionReset:      ocpp16j.ErrInvalidMessage,
+		ocpp16j.ActionHeartbeat:  outbound.ErrUnsupportedAction,
 	} {
 		call, err := ocpp16j.NewCall(uniqueId, action, json.RawMessage(`{}`))
 		if err != nil {

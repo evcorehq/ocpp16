@@ -22,7 +22,8 @@ type ChargePoints interface {
 		identity chargepoint.Identity,
 	) (chargepoint.ChargePoint, error)
 	// SaveChargePoint saves the Charge Point and its events in one atomic
-	// step.
+	// step. It keeps what [chargepoint.ChargePoint.Triggered] returns too: a
+	// pending Charge Point may send those messages.
 	SaveChargePoint(
 		ctx context.Context,
 		chargePoint chargepoint.ChargePoint,

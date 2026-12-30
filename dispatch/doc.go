@@ -64,6 +64,16 @@
 // [Dispatcher.HandleCall] returns the error of the Decider next to the
 // fallback, so that the caller can log it.
 //
+// # A Charge Point that is not accepted
+//
+// A Charge Point with the status Pending or Rejected may send only a
+// BootNotification.req and, in status Pending, a message that a
+// TriggerMessage.req or an ExtendedTriggerMessage.req asked for (section 4.2).
+// [Dispatcher.HandleCall] answers every other message with CALLERROR
+// SecurityError (OCPP-J errata v1.0, item 3.8). [Dispatcher.Sending] notes the
+// message that a CALL asks for, so call it before the CALL goes out. The store
+// must keep [chargepoint.ChargePoint.Triggered] with the Charge Point.
+//
 // # CALLs of the Central System
 //
 // [Dispatcher.Sending] refuses a CALL of the Central System that the

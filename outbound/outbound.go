@@ -35,9 +35,9 @@ import (
 	"github.com/evcorehq/ocpp16messages/updatefirmware"
 )
 
-// ErrUnsupportedAction is returned by [DecodeConf] for an Action that is not
-// one of the operations of [Request], and by [NewCall] for a request type
-// that has no Action here.
+// ErrUnsupportedAction is returned by [DecodeConf] and [CheckCall] for an
+// Action that is not one of the operations of [Request], and by [NewCall] for a
+// request type that has no Action here.
 var ErrUnsupportedAction = errors.New(
 	"outbound: not a supported operation of the Central System",
 )
@@ -143,10 +143,12 @@ func DecodeConf(action ocpp16j.Action, payload json.RawMessage) (any, error) {
 }
 
 // operation is one operation that the Central System initiates: its
-// Action, a test for its request type, and the decoder of its confirmation.
+// Action, a test for its request type, the check of a request, and the decoder
+// of its confirmation.
 type operation struct {
 	action     ocpp16j.Action
 	isRequest  func(request any) bool
+	check      func(payload json.RawMessage) error
 	decodeConf func(payload json.RawMessage) (any, error)
 }
 
@@ -244,6 +246,7 @@ func op[R Request, C ocpp16j.Payload](action ocpp16j.Action) operation {
 
 			return ok
 		},
+		check:      checkPayload[R],
 		decodeConf: decode[C],
 	}
 }
