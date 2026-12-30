@@ -4,18 +4,46 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/evcorehq/ocpp16j"
 	"github.com/evcorehq/ocpp16messages/remotestarttransaction"
 	"github.com/evcorehq/ocpp16messages/setchargingprofile"
 	types "github.com/evcorehq/ocpp16types"
 )
 
-// ErrInvalidRequest is returned by [NewCall] for a request that breaks a rule
-// that OCPP 1.6 gives to the Central System, beyond the fields of the message.
-// The text of the error names the rule and its section.
+// ErrInvalidRequest is returned by [NewCall] and [CheckCall] for a request
+// that breaks a rule that OCPP 1.6 gives to the Central System, beyond the
+// fields of the message. The text of the error names the rule and its section.
 var ErrInvalidRequest = errors.New("outbound: invalid request")
 
 // chargePointConnector is the connectorId of the Charge Point as a whole.
 const chargePointConnector = 0
+
+// CheckCall returns an error that wraps [ErrInvalidRequest] when the Central
+// System must not send the request in call: the rules of [NewCall], for a Call
+// that another program built. A Payload that does not fit its message gives the
+// error of [ocpp16j.DecodePayload].
+//
+// It returns nil for an Action that has no such rule.
+func CheckCall(call ocpp16j.Call) error {
+	//nolint:exhaustive // Every other Action has no such rule.
+	switch call.Action() {
+	case ocpp16j.ActionSetChargingProfile:
+		return checkPayload[setchargingprofile.Req](call)
+	case ocpp16j.ActionRemoteStartTransaction:
+		return checkPayload[remotestarttransaction.Req](call)
+	default:
+		return nil
+	}
+}
+
+func checkPayload[R Request](call ocpp16j.Call) error {
+	request, err := ocpp16j.DecodePayload[R](call.Payload())
+	if err != nil {
+		return fmt.Errorf("outbound: decode request: %w", err)
+	}
+
+	return checkRequest(request)
+}
 
 // checkRequest returns an error that wraps [ErrInvalidRequest] when the request
 // has a charging profile that the Central System must not send.

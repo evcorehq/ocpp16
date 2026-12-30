@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/evcorehq/ocpp16/events"
+	"github.com/evcorehq/ocpp16j"
 	"github.com/evcorehq/ocpp16messages/bootnotification"
 	"github.com/evcorehq/ocpp16messages/metervalues"
 	"github.com/evcorehq/ocpp16messages/statusnotification"
@@ -43,6 +44,7 @@ type ChargePoint struct {
 	boot               *bootnotification.Req
 	statuses           map[types.Integer]StatusReport
 	meterValues        map[types.Integer]types.MeterValue
+	triggered          []ocpp16j.Action
 }
 
 // New returns a Charge Point that has not sent a BootNotification yet.
@@ -53,6 +55,7 @@ func New(identity Identity) ChargePoint {
 		boot:               nil,
 		statuses:           nil,
 		meterValues:        nil,
+		triggered:          nil,
 	}
 }
 
@@ -102,12 +105,51 @@ func (c ChargePoint) Boot(
 
 	c.registrationStatus = status
 	c.boot = &request
+	c.triggered = nil
 
 	return c, Booted{
 		Identity: c.identity,
 		Request:  request,
 		Response: response,
 	}, nil
+}
+
+// Trigger returns the Charge Point after the Central System asked it for a
+// message: action is the Action of the message that a TriggerMessage.req or an
+// ExtendedTriggerMessage.req asks for. It matters only while the registration
+// status is Pending; otherwise Trigger returns c unchanged.
+func (c ChargePoint) Trigger(action ocpp16j.Action) ChargePoint {
+	if c.registrationStatus != types.RegistrationStatusPending ||
+		slices.Contains(c.triggered, action) {
+		return c
+	}
+
+	c.triggered = append(slices.Clone(c.triggered), action)
+
+	return c
+}
+
+// Triggered returns the Actions that the Central System asked for since the
+// Charge Point got the status Pending.
+func (c ChargePoint) Triggered() []ocpp16j.Action {
+	return slices.Clone(c.triggered)
+}
+
+// MaySend reports whether the Charge Point may send a CALL with the Action. A
+// Charge Point with the status Pending "SHALL NOT send request messages to the
+// Central System unless it has been instructed by the Central System to do so
+// with a TriggerMessage.req request", and one with the status Rejected sends
+// none (OCPP 1.6, section 4.2). A BootNotification.req is always allowed.
+//
+// A Charge Point that this Central System has never answered may send: it can
+// run since before the Central System knew it, and it sends a
+// BootNotification.req only when it starts. A message counts as asked for until
+// the next BootNotification.conf.
+func (c ChargePoint) MaySend(action ocpp16j.Action) bool {
+	return c.registrationStatus == "" ||
+		c.registrationStatus == types.RegistrationStatusAccepted ||
+		action == ocpp16j.ActionBootNotification ||
+		slices.Contains(c.triggered, action)
 }
 
 // ReportStatus records a StatusNotification.req (OCPP 1.6, section 4.9)

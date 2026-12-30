@@ -147,6 +147,121 @@ func TestDispatcher_Sending_triggerBoot(t *testing.T) {
 	}
 }
 
+// refused is the answer to a Call of a Charge Point that the Central System has
+// not accepted.
+const refused = `[4,"19223201","SecurityError",` +
+	`"The Central System has not accepted the Charge Point",{}]`
+
+// A Charge Point that the Central System has not accepted gets SecurityError
+// for each message but a BootNotification.req (OCPP-J errata v1.0, item 3.8).
+func TestDispatcher_HandleCall_notAccepted(t *testing.T) {
+	t.Parallel()
+
+	for status, taken := range map[types.RegistrationStatus]bool{
+		"":                               true, // no answer yet
+		types.RegistrationStatusAccepted: true,
+		types.RegistrationStatusPending:  false,
+		types.RegistrationStatusRejected: false,
+	} {
+		t.Run("status "+string(status), func(t *testing.T) {
+			t.Parallel()
+
+			got := takes(
+				t, registered(t, status), ocpp16j.ActionHeartbeat, noFields,
+			)
+			if got != taken {
+				t.Errorf("taken %t, want %t", got, taken)
+			}
+		})
+	}
+}
+
+// In status Pending a Charge Point may send what the Central System asked for
+// (section 4.2).
+func TestDispatcher_HandleCall_triggered(t *testing.T) {
+	t.Parallel()
+
+	const (
+		trigger  = ocpp16j.ActionTriggerMessage
+		extended = ocpp16j.ActionExtendedTriggerMessage
+	)
+
+	for name, test := range map[string]struct {
+		trigger ocpp16j.Action
+		asked   string
+		send    ocpp16j.Action
+		payload string
+		taken   bool
+	}{
+		"same": {
+			trigger, "Heartbeat", ocpp16j.ActionHeartbeat, noFields, true,
+		},
+		"another": {
+			trigger, "StatusNotification", ocpp16j.ActionHeartbeat, noFields,
+			false,
+		},
+		"certificate": {
+			extended, "SignChargePointCertificate",
+			ocpp16j.ActionSignCertificate, `{"csr":"x"}`, true,
+		},
+		"firmware status": {
+			extended, "FirmwareStatusNotification",
+			ocpp16j.ActionSignedFirmwareStatusNotification,
+			`{"status":"Idle"}`, true,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			dispatcher := registered(t, types.RegistrationStatusPending)
+
+			ask(t, dispatcher, test.trigger, test.asked)
+
+			got := takes(t, dispatcher, test.send, test.payload)
+			if got != test.taken {
+				t.Errorf("taken %t, want %t", got, test.taken)
+			}
+		})
+	}
+}
+
+// ask sends the CALL with the Action that asks for the message.
+func ask(
+	t *testing.T,
+	dispatcher *dispatch.Dispatcher,
+	action ocpp16j.Action,
+	message string,
+) {
+	t.Helper()
+
+	err := dispatcher.Sending(
+		context.Background(), chargePointId, stationCall(
+			t, action, `{"requestedMessage":"`+message+`"}`,
+		),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// takes reports whether the Dispatcher takes a Call. It refuses one with
+// SecurityError.
+func takes(
+	t *testing.T,
+	dispatcher *dispatch.Dispatcher,
+	action ocpp16j.Action,
+	payload string,
+) bool {
+	t.Helper()
+
+	answer, err := handle(t, dispatcher, action, payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return answer != refused
+}
+
 // A store that fails gives its own error, not a refusal.
 func TestDispatcher_Sending_storeFault(t *testing.T) {
 	t.Parallel()

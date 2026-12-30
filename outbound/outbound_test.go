@@ -376,8 +376,62 @@ func newCallError[R outbound.Request](t *testing.T, payload string) error {
 	}
 
 	_, err = outbound.NewCall(uniqueId, request)
+	checkSameRule(t, uniqueId, request, payload, err)
 
 	return err //nolint:wrapcheck // the test checks it
+}
+
+// checkSameRule checks that CheckCall finds the fault that NewCall found in the
+// request.
+func checkSameRule(
+	t *testing.T,
+	uniqueId ocpp16j.UniqueId,
+	request any,
+	payload string,
+	want error,
+) {
+	t.Helper()
+
+	action := ocpp16j.ActionSetChargingProfile
+	if _, isStart := request.(remotestarttransaction.Req); isStart {
+		action = ocpp16j.ActionRemoteStartTransaction
+	}
+
+	call, err := ocpp16j.NewCall(uniqueId, action, json.RawMessage(payload))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := outbound.CheckCall(call)
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("CheckCall() = %v, want %v", got, want)
+	}
+}
+
+// CheckCall has no rule for the other Actions, and refuses a Payload that does
+// not fit its message.
+func TestCheckCall(t *testing.T) {
+	t.Parallel()
+
+	uniqueId, err := ocpp16j.NewUniqueId(messageId)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for action, want := range map[ocpp16j.Action]error{
+		ocpp16j.ActionReset:              nil,
+		ocpp16j.ActionSetChargingProfile: ocpp16j.ErrInvalidMessage,
+	} {
+		call, err := ocpp16j.NewCall(uniqueId, action, json.RawMessage(`{}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		got := outbound.CheckCall(call)
+		if !errors.Is(got, want) {
+			t.Errorf("%s: got %v, want %v", action, got, want)
+		}
+	}
 }
 
 // "TxProfile SHALL only be set at Charge Point ConnectorId >0" (section

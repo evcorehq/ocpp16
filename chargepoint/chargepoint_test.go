@@ -4,9 +4,11 @@ package chargepoint_test
 
 import (
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/evcorehq/ocpp16/chargepoint"
+	"github.com/evcorehq/ocpp16j"
 	"github.com/evcorehq/ocpp16messages/bootnotification"
 	types "github.com/evcorehq/ocpp16types"
 )
@@ -41,7 +43,9 @@ func bootRequest(t *testing.T) bootnotification.Req {
 
 // bootResponse builds a BootNotification.conf (section 6.4) with status
 // Accepted and a heartbeat interval of 300 seconds.
-func bootResponse(t *testing.T) bootnotification.Conf {
+func bootResponse(
+	t *testing.T, status types.RegistrationStatus,
+) bootnotification.Conf {
 	t.Helper()
 
 	const heartbeatSeconds = 300
@@ -59,7 +63,7 @@ func bootResponse(t *testing.T) bootnotification.Conf {
 	response, err := bootnotification.NewConf(bootnotification.ConfFields{
 		CurrentTime: currentTime,
 		Interval:    interval,
-		Status:      types.RegistrationStatusAccepted,
+		Status:      status,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -94,7 +98,7 @@ func TestBoot(t *testing.T) {
 
 	request := bootRequest(t)
 
-	response := bootResponse(t)
+	response := bootResponse(t, types.RegistrationStatusAccepted)
 
 	booted, event, err := chargepoint.New(identity).Boot(request, response)
 	if err != nil {
@@ -143,4 +147,46 @@ func TestBoot_InvalidStatus(t *testing.T) {
 	if _, ok := unchanged.LastBoot(); ok {
 		t.Error("Boot() changed the Charge Point on an error")
 	}
+}
+
+// A message counts as asked for until the next BootNotification.conf, and only
+// in status Pending (section 4.2).
+func TestChargePoint_Trigger(t *testing.T) {
+	t.Parallel()
+
+	const asked = ocpp16j.ActionHeartbeat
+
+	pending := bootedWith(t, types.RegistrationStatusPending)
+	triggered := pending.Trigger(asked).Trigger(asked)
+
+	if got := triggered.Triggered(); !slices.Equal(
+		got, []ocpp16j.Action{asked},
+	) {
+		t.Errorf("Triggered() = %v, want [%s]", got, asked)
+	}
+
+	if !triggered.MaySend(asked) || pending.MaySend(asked) {
+		t.Error("only the Charge Point that was asked may send")
+	}
+
+	rejected := bootedWith(t, types.RegistrationStatusRejected)
+	if rejected.Trigger(asked).MaySend(asked) {
+		t.Error("a rejected Charge Point may send")
+	}
+}
+
+// bootedWith returns a Charge Point that got the status.
+func bootedWith(
+	t *testing.T, status types.RegistrationStatus,
+) chargepoint.ChargePoint {
+	t.Helper()
+
+	booted, _, err := chargepoint.New(identity).Boot(
+		bootRequest(t), bootResponse(t, status),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return booted
 }
