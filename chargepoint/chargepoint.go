@@ -119,22 +119,22 @@ func (c ChargePoint) Boot(
 	}, nil
 }
 
-// MaySend reports whether the Charge Point may send a CALL with the Action. A
+// MaySend reports whether the Charge Point may send the message. A
 // Charge Point with the status Pending "SHALL NOT send request messages to the
 // Central System unless it has been instructed by the Central System to do so
 // with a TriggerMessage.req request", and one with the status Rejected sends
 // none (OCPP 1.6, section 4.2). A BootNotification.req is always allowed. An
-// instruction counts once the Charge Point accepted it, see
-// [ChargePoint.Trigger].
+// instruction counts once the Charge Point accepted it, and only for the
+// connector that it names. See [ChargePoint.Trigger].
 //
 // A Charge Point that this Central System has never answered may send: it can
 // run since before the Central System knew it, and it sends a
 // BootNotification.req only when it starts.
-func (c ChargePoint) MaySend(action ocpp16j.Action) bool {
+func (c ChargePoint) MaySend(message Message) bool {
 	return c.registrationStatus == "" ||
 		c.registrationStatus == types.RegistrationStatusAccepted ||
-		action == ocpp16j.ActionBootNotification ||
-		c.instructed(action)
+		message.Action == ocpp16j.ActionBootNotification ||
+		c.instructed(message)
 }
 
 // ReportStatus records a StatusNotification.req (OCPP 1.6, section 4.9)

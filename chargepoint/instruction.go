@@ -12,21 +12,42 @@ const (
 	// Central System has one CALL in flight, so only instructions that got no
 	// answer add up.
 	maxInstructions = 64
-	// one is the length of one instruction in a slice, and noIndex what
-	// slices.IndexFunc returns when it finds none.
+	// first is the index of the oldest instruction, one the length of one
+	// instruction in a slice, and noIndex what slices.IndexFunc returns when it
+	// finds none.
+	first   = 0
 	one     = 1
 	noIndex = -1
 )
+
+// Message is what decides whether a pending Charge Point may send a message.
+type Message struct {
+	// ConnectorId is the connector that the message is about. It is nil when
+	// the message does not name one. In an [Instruction], nil stands for "all
+	// allowed connectorId values" (OCPP 1.6, section 5.17).
+	ConnectorId *int32 `json:"connectorId,omitempty"`
+	// Action is the Action of the message.
+	Action ocpp16j.Action `json:"action"`
+}
+
+// covers reports whether an instruction for m lets the Charge Point send the
+// other message.
+func (m Message) covers(other Message) bool {
+	return m.Action == other.Action &&
+		(m.ConnectorId == nil || other.ConnectorId == nil ||
+			*m.ConnectorId == *other.ConnectorId)
+}
 
 // Instruction is a message that the Central System told the Charge Point to
 // send while its registration status is Pending (OCPP 1.6, section 4.2). A
 // ChargePoint keeps it from the CALL of the Central System until the Charge
 // Point sent the message. A store can keep it as JSON.
 type Instruction struct {
+	// Message is the message that the CALL asks for.
+	Message
+
 	// MessageId is the message ID of the CALL that asks for the message.
 	MessageId string `json:"messageId"`
-	// Action is the Action of the message.
-	Action ocpp16j.Action `json:"action"`
 	// Once is true when the CALL asks for one message, such as a Heartbeat.
 	// It is false when it can ask for more, such as the MeterValues of every
 	// connector.
@@ -39,16 +60,31 @@ type Instruction struct {
 // Trigger returns the Charge Point after the Central System told it to send a
 // message. It matters only while the registration status is Pending; otherwise
 // Trigger returns c unchanged. The Charge Point may send the message once it
-// accepted the instruction: see [ChargePoint.Accept].
+// accepted the instruction: see [ChargePoint.Accept]. An instruction that got
+// no answer ends when another CALL has its message ID, for example on a new
+// connection.
 func (c ChargePoint) Trigger(instruction Instruction) ChargePoint {
 	if c.registrationStatus != types.RegistrationStatusPending {
 		return c
 	}
 
-	kept := append(slices.Clone(c.triggered), instruction)
-	c.triggered = kept[max(len(kept), maxInstructions)-maxInstructions:]
+	kept := append(slices.DeleteFunc(
+		slices.Clone(c.triggered), awaits(instruction.MessageId),
+	), instruction)
+	if len(kept) > maxInstructions {
+		// What the station accepted goes last.
+		oldest := max(slices.IndexFunc(kept, isUnanswered), first)
+		kept = slices.Delete(kept, oldest, oldest+one)
+	}
+
+	c.triggered = kept
 
 	return c
+}
+
+// isUnanswered reports whether an instruction has no answer yet.
+func isUnanswered(kept Instruction) bool {
+	return !kept.Accepted
 }
 
 // Triggered returns the instructions that the Charge Point has not completed,
@@ -78,12 +114,12 @@ func (c ChargePoint) Refuse(messageId string) (ChargePoint, bool) {
 	return c.without(awaits(messageId))
 }
 
-// Sent returns the Charge Point after it sent the message with the Action, and
-// whether that changed it. It ends the oldest instruction for one such message
-// that the Charge Point accepted.
-func (c ChargePoint) Sent(action ocpp16j.Action) (ChargePoint, bool) {
+// Sent returns the Charge Point after it sent the message, and whether that
+// changed it. It ends the oldest instruction for one such message that the
+// Charge Point accepted.
+func (c ChargePoint) Sent(message Message) (ChargePoint, bool) {
 	return c.without(func(kept Instruction) bool {
-		return kept.Accepted && kept.Action == action && kept.Once
+		return kept.Accepted && kept.Once && kept.covers(message)
 	})
 }
 
@@ -113,9 +149,9 @@ func awaits(messageId string) func(Instruction) bool {
 }
 
 // instructed reports whether the Charge Point accepted an instruction to send
-// a message with the Action.
-func (c ChargePoint) instructed(action ocpp16j.Action) bool {
+// the message.
+func (c ChargePoint) instructed(message Message) bool {
 	return slices.ContainsFunc(c.triggered, func(kept Instruction) bool {
-		return kept.Accepted && kept.Action == action
+		return kept.Accepted && kept.covers(message)
 	})
 }

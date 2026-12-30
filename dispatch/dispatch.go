@@ -129,7 +129,7 @@ func (d *Dispatcher) HandleCall(
 		return internalError(call.UniqueId(), err)
 	}
 
-	if !chargePoint.MaySend(call.Action()) {
+	if !chargePoint.MaySend(messageOf(call)) {
 		return newCallError(
 			call.UniqueId(), ocpp16j.ErrorCodeSecurityError,
 			"The Central System has not accepted the Charge Point",
@@ -146,7 +146,7 @@ func (d *Dispatcher) HandleCall(
 		return d.refuse(ctx, identity, call, fault)
 	}
 
-	fault = errors.Join(fault, d.completed(ctx, chargePoint, call.Action()))
+	fault = errors.Join(fault, d.completed(ctx, chargePoint, call))
 
 	result, err := ocpp16j.NewCallResult(call.UniqueId(), payload)
 	if err != nil {
