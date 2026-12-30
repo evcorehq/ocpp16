@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/evcorehq/ocpp16/chargepoint"
+	"github.com/evcorehq/ocpp16j"
 	"github.com/evcorehq/ocpp16messages/bootnotification"
 	"github.com/evcorehq/ocpp16messages/statusnotification"
 	types "github.com/evcorehq/ocpp16types"
@@ -160,4 +161,42 @@ func ExampleChargePoint_ReportStatus() {
 	// 1
 	// 1
 	// Charging
+}
+
+// In status Pending a Charge Point may send only what the Central System asked
+// for, next to a BootNotification.req (section 4.2).
+func ExampleChargePoint_MaySend() {
+	request, err := ocpp16j.DecodePayload[bootnotification.Req]([]byte(
+		`{"chargePointVendor":"VendorX","chargePointModel":"ModelY"}`,
+	))
+	if err != nil {
+		fmt.Println(err)
+
+		return
+	}
+
+	response, err := ocpp16j.DecodePayload[bootnotification.Conf]([]byte(
+		`{"currentTime":"2026-12-21T10:00:00Z","interval":60,` +
+			`"status":"Pending"}`,
+	))
+	if err != nil {
+		fmt.Println(err)
+
+		return
+	}
+
+	pending, _, err := chargepoint.New("CP001").Boot(request, response)
+	if err != nil {
+		fmt.Println(err)
+
+		return
+	}
+
+	fmt.Println(pending.MaySend(ocpp16j.ActionHeartbeat))
+
+	asked := pending.Trigger(ocpp16j.ActionHeartbeat)
+	fmt.Println(asked.MaySend(ocpp16j.ActionHeartbeat))
+	// Output:
+	// false
+	// true
 }

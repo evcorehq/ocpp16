@@ -1,6 +1,7 @@
 package outbound
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -18,26 +19,26 @@ var ErrInvalidRequest = errors.New("outbound: invalid request")
 // chargePointConnector is the connectorId of the Charge Point as a whole.
 const chargePointConnector = 0
 
-// CheckCall returns an error that wraps [ErrInvalidRequest] when the Central
-// System must not send the request in call: the rules of [NewCall], for a Call
-// that another program built. A Payload that does not fit its message gives the
-// error of [ocpp16j.DecodePayload].
+// CheckCall returns an error when the Central System must not send call, a Call
+// that another program built. It applies the rules of [NewCall], and returns:
 //
-// It returns nil for an Action that has no such rule.
+//   - an error that wraps [ErrUnsupportedAction] for an Action that is not one
+//     of the operations of [Request];
+//   - the error of [ocpp16j.DecodePayload] for a Payload that does not fit its
+//     message;
+//   - an error that wraps [ErrInvalidRequest], as [NewCall] does.
 func CheckCall(call ocpp16j.Call) error {
-	//nolint:exhaustive // Every other Action has no such rule.
-	switch call.Action() {
-	case ocpp16j.ActionSetChargingProfile:
-		return checkPayload[setchargingprofile.Req](call)
-	case ocpp16j.ActionRemoteStartTransaction:
-		return checkPayload[remotestarttransaction.Req](call)
-	default:
-		return nil
+	for _, operation := range operations() {
+		if operation.action == call.Action() {
+			return operation.check(call.Payload())
+		}
 	}
+
+	return fmt.Errorf("%w: %q", ErrUnsupportedAction, call.Action().String())
 }
 
-func checkPayload[R Request](call ocpp16j.Call) error {
-	request, err := ocpp16j.DecodePayload[R](call.Payload())
+func checkPayload[R Request](payload json.RawMessage) error {
+	request, err := ocpp16j.DecodePayload[R](payload)
 	if err != nil {
 		return fmt.Errorf("outbound: decode request: %w", err)
 	}

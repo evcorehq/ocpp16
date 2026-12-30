@@ -25,6 +25,7 @@ The package reference also explains:
 
 - [CallError](https://pkg.go.dev/github.com/evcorehq/ocpp16/dispatch#hdr-CallError)
 - [The Decider fallback](https://pkg.go.dev/github.com/evcorehq/ocpp16/dispatch#hdr-The_Decider_fallback)
+- [A Charge Point that is not accepted](https://pkg.go.dev/github.com/evcorehq/ocpp16/dispatch#hdr-A_Charge_Point_that_is_not_accepted)
 - [CALLs of the Central System](https://pkg.go.dev/github.com/evcorehq/ocpp16/dispatch#hdr-CALLs_of_the_Central_System)
 
 ## Example
