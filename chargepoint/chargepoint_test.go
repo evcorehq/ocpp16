@@ -295,6 +295,52 @@ func TestChargePoint_Trigger_bounded(t *testing.T) {
 	}
 }
 
+// A new instruction finds room when the Charge Point accepted all the others.
+func TestChargePoint_Trigger_full(t *testing.T) {
+	t.Parallel()
+
+	const calls = 100
+
+	station := bootedWith(t, types.RegistrationStatusPending)
+
+	for call := range calls {
+		instruction := told(false)
+		instruction.MessageId = strconv.Itoa(call)
+
+		var taken bool
+
+		station, taken = station.Trigger(instruction).
+			Accept(instruction.MessageId)
+		if !taken {
+			t.Fatalf("instruction %d is lost", call)
+		}
+	}
+}
+
+// A caller cannot change an instruction that the Charge Point keeps.
+func TestChargePoint_Triggered_isCopy(t *testing.T) {
+	t.Parallel()
+
+	const asked, other = 1, 2
+
+	instruction := told(true)
+	instruction.ConnectorId = new(int32(asked))
+
+	station := bootedWith(t, types.RegistrationStatusPending).
+		Trigger(instruction)
+
+	*instruction.ConnectorId = other
+	for _, kept := range station.Triggered() {
+		*kept.ConnectorId = other
+	}
+
+	for _, kept := range station.Triggered() {
+		if *kept.ConnectorId != asked {
+			t.Errorf("the connector is %d, want %d", *kept.ConnectorId, asked)
+		}
+	}
+}
+
 // bootedWith returns a Charge Point that got the status.
 func bootedWith(
 	t *testing.T, status types.RegistrationStatus,
