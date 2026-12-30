@@ -382,6 +382,25 @@ func pageOf(
 	return ids
 }
 
+// A limit that a caller did not check gives no transaction, and no panic.
+func TestTransactions_negativeLimit(t *testing.T) {
+	t.Parallel()
+
+	const negative = -1
+
+	memory := memstore.New()
+
+	err := memory.SaveTransaction(t.Context(), started(t, transactionId))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	page, err := memory.Transactions(t.Context(), identity, nil, negative)
+	if err != nil || page == nil || len(page) != len([]int32{}) {
+		t.Errorf("got %v, %v, want no transactions", page, err)
+	}
+}
+
 // The highest transactionId comes first, and a page starts below the last
 // one of the page before.
 func TestTransactions(t *testing.T) {

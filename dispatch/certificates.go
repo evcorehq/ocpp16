@@ -39,7 +39,12 @@ func handleSignCertificate(
 		},
 	)
 	if fault == nil {
-		return encode(conf)
+		var encoded json.RawMessage
+
+		encoded, fault = encode(conf)
+		if fault == nil {
+			return encoded, nil
+		}
 	}
 
 	conf, err = signcertificate.NewConf(signcertificate.ConfFields{

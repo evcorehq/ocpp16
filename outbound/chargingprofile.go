@@ -54,7 +54,7 @@ func checkProfileTarget(
 	case maxProfile && !whole:
 		return invalid("connectorId must be 0 for a ChargePointMaxProfile " +
 			"(OCPP 1.6, section 3.13.1)")
-	case txProfile && whole:
+	case txProfile && connector.Value() <= chargePointConnector:
 		return invalid("connectorId must be more than 0 for a TxProfile " +
 			"(OCPP 1.6, section 3.13.1)")
 	case txProfile && profile.TransactionId() == nil:

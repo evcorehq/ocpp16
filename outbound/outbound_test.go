@@ -380,6 +380,19 @@ func newCallError[R outbound.Request](t *testing.T, payload string) error {
 	return err //nolint:wrapcheck // the test checks it
 }
 
+// "TxProfile SHALL only be set at Charge Point ConnectorId >0" (section
+// 3.13.1).
+func TestNewCall_TxProfileOnNegativeConnector(t *testing.T) {
+	t.Parallel()
+
+	err := newCallError[setchargingprofile.Req](
+		t, profileOn("-1", "TxProfile", `"transactionId":42,`),
+	)
+	if !errors.Is(err, outbound.ErrInvalidRequest) {
+		t.Errorf("got %v, want %v", err, outbound.ErrInvalidRequest)
+	}
+}
+
 // profileOn returns a SetChargingProfile.req. transaction is the field
 // transactionId, or empty.
 func profileOn(connector, purpose, transaction string) string {

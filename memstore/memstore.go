@@ -32,6 +32,8 @@ const (
 	noTransactionId int32 = 0
 	// idStep is the step between two transactionIds.
 	idStep = 1
+	// noItems is the smallest limit of a page.
+	noItems = 0
 )
 
 // identityKey is the key of a Charge Point: its identity in lower case, so
@@ -160,7 +162,8 @@ func (s *Store) Transaction(
 
 // Transactions returns the transactions of the Charge Point, the highest
 // transactionId first, and no more than limit. It starts below the
-// transactionId before, or with the highest one when before is nil.
+// transactionId before, or with the highest one when before is nil. A negative
+// limit gives none.
 func (s *Store) Transactions(
 	_ context.Context,
 	chargePoint chargepoint.Identity,
@@ -183,7 +186,7 @@ func (s *Store) Transactions(
 		return cmp.Compare(b.TransactionId().Value(), a.TransactionId().Value())
 	})
 
-	return found[:min(limit, len(found))], nil
+	return found[:min(max(limit, noItems), len(found))], nil
 }
 
 // SaveTransaction saves the transaction and adds its events to the outbox.

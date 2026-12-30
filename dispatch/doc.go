@@ -41,7 +41,9 @@
 // When the Decider gives no answer within [DeciderTimeout], or no Decider is
 // set, the Dispatcher sends the answer the spec defines for that message, and
 // CALLERROR InternalError where the spec defines none ([ADR 0017] in
-// evcorehq/ocpp). It never invents a business answer:
+// evcorehq/ocpp). An answer that breaks a rule of the spec, such as one without
+// a status, counts as no answer. The Dispatcher never invents a business
+// answer:
 //
 //   - BootNotification: status Pending with the interval [BootRetryInterval].
 //     Pending means the Central System is not yet ready to accept the Charge
@@ -66,7 +68,9 @@
 //
 // [Dispatcher.Sending] refuses a CALL of the Central System that the
 // registration status of the Charge Point does not allow (section 4.2), with
-// [ErrNotAccepted].
+// [ErrNotAccepted], and a TriggerMessage for a BootNotification of a Charge
+// Point that it accepted, with [ErrBootTriggered] (section 5.17, errata v4.0,
+// item 3.40).
 //
 // The package keeps no state of its own, opens no connection and never panics,
 // logs or exits.
