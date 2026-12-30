@@ -184,6 +184,11 @@ func handleDataTransfer(
 		return nil, err
 	}
 
+	encoded, err := encode(conf)
+	if err != nil {
+		return nil, err
+	}
+
 	err = dispatcher.recordReport(ctx, identity,
 		chargepoint.DataTransferred{
 			Identity: identity,
@@ -195,7 +200,7 @@ func handleDataTransfer(
 		return nil, err
 	}
 
-	return encode(conf)
+	return encoded, nil
 }
 
 // dataTransferAnswer returns the DataTransfer.conf: the answer of the
@@ -597,11 +602,14 @@ func (d *Dispatcher) record(event events.Event) events.Record {
 	return events.Record{Event: event, ReceivedAt: d.now()}
 }
 
-// encode returns the Payload of a confirmation.
+// encode returns the Payload of a confirmation. One that breaks a rule of the
+// spec is no answer of the Decider, and not a fault of the Charge Point.
 func encode[C ocpp16j.Payload](conf C) (json.RawMessage, error) {
 	payload, err := ocpp16j.EncodePayload(conf)
 	if err != nil {
-		return nil, fmt.Errorf("dispatch: encode confirmation: %w", err)
+		return nil, fmt.Errorf(
+			"dispatch: encode confirmation: %w: %w", errNoAnswer, err,
+		)
 	}
 
 	return payload, nil

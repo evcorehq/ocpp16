@@ -20,11 +20,13 @@ const (
 	now = "2026-12-21T13:00:00Z"
 )
 
-// fixedNow returns now.
+// fixedNow returns now, on a clock that is not in UTC.
 func fixedNow() time.Time {
+	const oneHour = 3600
+
 	at, _ := time.Parse(time.RFC3339, now)
 
-	return at
+	return at.In(time.FixedZone("CET", oneHour))
 }
 
 // newCall returns the Call with the given Action and Payload, as a Charge

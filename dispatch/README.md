@@ -127,6 +127,7 @@ Output:
 | [`Store`](https://pkg.go.dev/github.com/evcorehq/ocpp16/dispatch#Store) | Store is the part of the store that the Dispatcher uses. |
 | [`BootRetryInterval`](https://pkg.go.dev/github.com/evcorehq/ocpp16/dispatch#BootRetryInterval) | BootRetryInterval is the interval, in seconds, of the BootNotification.conf with status Pending that the Dispatcher sends when the Decider gives no answer. |
 | [`DeciderTimeout`](https://pkg.go.dev/github.com/evcorehq/ocpp16/dispatch#DeciderTimeout) | DeciderTimeout is how long the Dispatcher waits for an answer of the Decider before it sends the fallback. |
+| [`ErrBootTriggered`](https://pkg.go.dev/github.com/evcorehq/ocpp16/dispatch#ErrBootTriggered) | ErrBootTriggered reports a TriggerMessage.req for a BootNotification.req that the Central System may not send, because it has accepted the Charge Point (OCPP 1.6, section 5.17, errata v4.0, item 3.40). |
 | [`ErrNotAccepted`](https://pkg.go.dev/github.com/evcorehq/ocpp16/dispatch#ErrNotAccepted) | ErrNotAccepted reports a CALL that the Central System may not send, because it has not accepted the Charge Point (OCPP 1.6, section 4.2). |
 
 The full reference is on [pkg.go.dev](https://pkg.go.dev/github.com/evcorehq/ocpp16/dispatch).

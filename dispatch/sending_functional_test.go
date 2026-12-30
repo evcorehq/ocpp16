@@ -105,6 +105,46 @@ func TestDispatcher_Sending(t *testing.T) {
 	}
 }
 
+// "CSMS SHALL not send a TriggerMessage to request for a new BootNotification"
+// to a Charge Point that it accepted (errata v4.0, item 3.40).
+func TestDispatcher_Sending_triggerBoot(t *testing.T) {
+	t.Parallel()
+
+	const (
+		boot      = `{"requestedMessage":"BootNotification"}`
+		heartbeat = `{"requestedMessage":"Heartbeat"}`
+
+		accepted = types.RegistrationStatusAccepted
+		pending  = types.RegistrationStatusPending
+	)
+
+	for name, test := range map[string]struct {
+		status  types.RegistrationStatus
+		payload string
+		want    error
+	}{
+		"never booted":        {"", boot, nil},
+		"pending":             {pending, boot, nil},
+		"accepted":            {accepted, boot, dispatch.ErrBootTriggered},
+		"accepted, heartbeat": {accepted, heartbeat, nil},
+		"accepted, no trigger": {
+			accepted, noFields, ocpp16j.ErrInvalidMessage,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			err := registered(t, test.status).Sending(
+				context.Background(), chargePointId,
+				stationCall(t, ocpp16j.ActionTriggerMessage, test.payload),
+			)
+			if !errors.Is(err, test.want) {
+				t.Errorf("Sending() = %v, want %v", err, test.want)
+			}
+		})
+	}
+}
+
 // A store that fails gives its own error, not a refusal.
 func TestDispatcher_Sending_storeFault(t *testing.T) {
 	t.Parallel()

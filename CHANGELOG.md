@@ -8,6 +8,23 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+### Features
+
+- `dispatch.ErrBootTriggered`: `Dispatcher.Sending` refuses a TriggerMessage for
+  a BootNotification to a Charge Point that the Central System accepted (section
+  5.17, errata v4.0, item 3.40).
+
+### Bug Fixes
+
+- A Decider that answers without a status gives no answer. The Charge Point gets
+  the fallback of the spec, such as Rejected for SignCertificate, and
+  `HandleCall` returns the reason. Before, the Charge Point got
+  OccurenceConstraintViolation for a CALL without a fault.
+- `outbound.NewCall` refuses a TxProfile on a negative connectorId (section
+  3.13.1).
+- `memstore.Store.Transactions` gives no transactions for a negative limit. It
+  panicked.
+
 ### Build System
 
 - CI shows the last diagnostic of a tool also when its output has no line break

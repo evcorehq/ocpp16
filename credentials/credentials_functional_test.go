@@ -133,6 +133,11 @@ func TestSending_proposesFirst(t *testing.T) {
 			payload: change(profileKey, "2"),
 			want:    []string{"profile CP001 change-1 2"},
 		},
+		"profile name in upper case": {
+			action:  ocpp16j.ActionChangeConfiguration,
+			payload: change("SECURITYPROFILE", "2"),
+			want:    []string{"profile CP001 change-1 2"},
+		},
 		"another key": {
 			action:  ocpp16j.ActionChangeConfiguration,
 			payload: change("HeartbeatInterval", "300"),
