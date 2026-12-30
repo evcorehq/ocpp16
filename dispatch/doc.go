@@ -71,8 +71,11 @@
 // TriggerMessage.req or an ExtendedTriggerMessage.req asked for (section 4.2).
 // [Dispatcher.HandleCall] answers every other message with CALLERROR
 // SecurityError (OCPP-J errata v1.0, item 3.8). [Dispatcher.Sending] notes the
-// message that a CALL asks for, so call it before the CALL goes out. The store
-// must keep [chargepoint.ChargePoint.Triggered] with the Charge Point.
+// message that a CALL asks for, so call it before the CALL goes out.
+// [Dispatcher.Answered] notes that the Charge Point accepted the CALL, so call
+// it with each answer. The Charge Point may send the message from then on, and
+// no more often than the CALL asks for. The store must keep
+// [chargepoint.ChargePoint.Triggered] with the Charge Point.
 //
 // # CALLs of the Central System
 //

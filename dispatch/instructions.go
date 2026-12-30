@@ -1,0 +1,192 @@
+package dispatch
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+
+	"github.com/evcorehq/ocpp16/chargepoint"
+	"github.com/evcorehq/ocpp16j"
+	"github.com/evcorehq/ocpp16messages/extendedtriggermessage"
+	"github.com/evcorehq/ocpp16messages/triggermessage"
+	types "github.com/evcorehq/ocpp16types"
+)
+
+// accepted is the status of the answer to a TriggerMessage.req or an
+// ExtendedTriggerMessage.req of a Charge Point that will send the message.
+const accepted = "Accepted"
+
+// Answered notes the answer of the Charge Point to a CALL of the Central
+// System. While the registration status is Pending, the Charge Point may send
+// the message that a TriggerMessage.req or an ExtendedTriggerMessage.req asked
+// for (section 4.2) only after it accepted that CALL: it "SHALL first send the
+// TriggerMessage response, before sending the requested message" (section
+// 5.17).
+//
+// action is the Action of the CALL. It is empty for an answer that came after
+// the CALL timed out, when the caller does not know the CALL any more: the
+// message ID of the answer names it. An answer to any other CALL changes
+// nothing.
+//
+// Call it while no other message of the same Charge Point is handled.
+func (d *Dispatcher) Answered(
+	ctx context.Context,
+	identity chargepoint.Identity,
+	action ocpp16j.Action,
+	answer ocpp16j.Message,
+) error {
+	if action != "" && !instructs(action) {
+		return nil
+	}
+
+	chargePoint, err := d.chargePoint(ctx, identity)
+	if err != nil {
+		return err
+	}
+
+	note := chargePoint.Refuse
+	if isAccepted(answer) {
+		note = chargePoint.Accept
+	}
+
+	chargePoint, changed := note(answer.UniqueId().String())
+	if !changed {
+		return nil
+	}
+
+	err = d.store.SaveChargePoint(ctx, chargePoint)
+	if err != nil {
+		return fmt.Errorf("dispatch: save: %w", err)
+	}
+
+	return nil
+}
+
+// completed ends the instruction that the message of the Charge Point
+// completes. The handler has saved the Charge Point before, so it loads it
+// again.
+func (d *Dispatcher) completed(
+	ctx context.Context,
+	before chargepoint.ChargePoint,
+	action ocpp16j.Action,
+) error {
+	if before.RegistrationStatus() != types.RegistrationStatusPending {
+		return nil
+	}
+
+	chargePoint, err := d.chargePoint(ctx, before.Identity())
+	if err != nil {
+		return err
+	}
+
+	chargePoint, changed := chargePoint.Sent(action)
+	if !changed {
+		return nil
+	}
+
+	err = d.store.SaveChargePoint(ctx, chargePoint)
+	if err != nil {
+		return fmt.Errorf("dispatch: save: %w", err)
+	}
+
+	return nil
+}
+
+// instructs reports whether a CALL with the Action can ask the Charge Point for
+// a message.
+func instructs(action ocpp16j.Action) bool {
+	return action == ocpp16j.ActionTriggerMessage ||
+		action == ocpp16j.ActionExtendedTriggerMessage
+}
+
+// isAccepted reports whether answer is a CALLRESULT with status Accepted.
+func isAccepted(answer ocpp16j.Message) bool {
+	result, ok := answer.(ocpp16j.CallResult)
+	if !ok {
+		return false
+	}
+
+	var response struct {
+		Status string `json:"status"`
+	}
+
+	err := json.Unmarshal(result.Payload(), &response)
+
+	return err == nil && response.Status == accepted
+}
+
+// askedFor returns the instruction in a CALL. Its Action is empty when the CALL
+// asks for no message.
+func askedFor(call ocpp16j.Call) (chargepoint.Instruction, error) {
+	instruction := chargepoint.Instruction{
+		MessageId: call.UniqueId().String(), Action: "",
+		Once: false, Accepted: false,
+	}
+
+	//nolint:exhaustive // Every other Action asks for no message.
+	switch call.Action() {
+	case ocpp16j.ActionTriggerMessage:
+		request, err := ocpp16j.DecodePayload[triggermessage.Req](
+			call.Payload(),
+		)
+		if err != nil {
+			return instruction, fmt.Errorf(
+				"dispatch: TriggerMessage.req: %w", err,
+			)
+		}
+
+		// Each value is the name of its Action (section 7.32).
+		instruction.Action = ocpp16j.Action(request.RequestedMessage())
+		instruction.Once = isOnce(
+			instruction.Action, request.ConnectorId() != nil,
+		)
+	case ocpp16j.ActionExtendedTriggerMessage:
+		request, err := ocpp16j.DecodePayload[extendedtriggermessage.Req](
+			call.Payload(),
+		)
+		if err != nil {
+			return instruction, fmt.Errorf(
+				"dispatch: ExtendedTriggerMessage.req: %w", err,
+			)
+		}
+
+		instruction.Action = askedForExtended(request.RequestedMessage())
+		instruction.Once = isOnce(
+			instruction.Action, request.ConnectorId() != nil,
+		)
+	default:
+	}
+
+	return instruction, nil
+}
+
+// askedForExtended returns the Action of the message that an
+// ExtendedTriggerMessage.req asks for (Security Whitepaper, section 6.16).
+// Every value but two is the name of its Action.
+func askedForExtended(message types.MessageTriggerEnumType) ocpp16j.Action {
+	//nolint:exhaustive // Every other value is an Action.
+	switch message {
+	case types.MessageTriggerEnumTypeFirmwareStatusNotification:
+		return ocpp16j.ActionSignedFirmwareStatusNotification
+	case types.MessageTriggerEnumTypeSignChargePointCertificate:
+		return ocpp16j.ActionSignCertificate
+	default:
+		return ocpp16j.Action(message)
+	}
+}
+
+// isOnce reports whether a request for the message asks for one. Without a
+// connectorId, it asks for the messages of "all allowed connectorId values"
+// (section 5.17). A Charge Point may repeat a SignCertificate.req (Security
+// Whitepaper, A02.FR.17).
+func isOnce(action ocpp16j.Action, hasConnector bool) bool {
+	//nolint:exhaustive // Every other message is sent once.
+	switch action {
+	case ocpp16j.ActionSignCertificate:
+		return false
+	case ocpp16j.ActionMeterValues, ocpp16j.ActionStatusNotification:
+		return hasConnector
+	default:
+		return true
+	}
+}

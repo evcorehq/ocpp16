@@ -4,6 +4,7 @@ package dispatch_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -184,30 +185,46 @@ func TestDispatcher_HandleCall_triggered(t *testing.T) {
 	const (
 		trigger  = ocpp16j.ActionTriggerMessage
 		extended = ocpp16j.ActionExtendedTriggerMessage
+		// statusPayload is a StatusNotification.req of the main controller.
+		statusPayload = `{"connectorId":0,"errorCode":"NoError",` +
+			`"status":"Available"}`
 	)
+
+	never := takenTwice{first: false, second: false}
+	once := takenTwice{first: true, second: false}
+	always := takenTwice{first: true, second: true}
 
 	for name, test := range map[string]struct {
 		trigger ocpp16j.Action
 		asked   string
 		send    ocpp16j.Action
 		payload string
-		taken   bool
+		taken   takenTwice
 	}{
 		"same": {
-			trigger, "Heartbeat", ocpp16j.ActionHeartbeat, noFields, true,
+			trigger, `"Heartbeat"`, ocpp16j.ActionHeartbeat, noFields, once,
 		},
 		"another": {
-			trigger, "StatusNotification", ocpp16j.ActionHeartbeat, noFields,
-			false,
+			trigger, `"StatusNotification"`, ocpp16j.ActionHeartbeat, noFields,
+			never,
 		},
+		"one connector": {
+			trigger, `"StatusNotification","connectorId":0`,
+			ocpp16j.ActionStatusNotification, statusPayload, once,
+		},
+		"every connector": {
+			trigger, `"StatusNotification"`,
+			ocpp16j.ActionStatusNotification, statusPayload, always,
+		},
+		// A Charge Point may repeat it (Security Whitepaper, A02.FR.17).
 		"certificate": {
-			extended, "SignChargePointCertificate",
-			ocpp16j.ActionSignCertificate, `{"csr":"x"}`, true,
+			extended, `"SignChargePointCertificate"`,
+			ocpp16j.ActionSignCertificate, `{"csr":"x"}`, always,
 		},
 		"firmware status": {
-			extended, "FirmwareStatusNotification",
+			extended, `"FirmwareStatusNotification"`,
 			ocpp16j.ActionSignedFirmwareStatusNotification,
-			`{"status":"Idle"}`, true,
+			`{"status":"Idle"}`, once,
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -216,14 +233,37 @@ func TestDispatcher_HandleCall_triggered(t *testing.T) {
 			dispatcher := registered(t, types.RegistrationStatusPending)
 
 			ask(t, dispatcher, test.trigger, test.asked)
+			answered(t, dispatcher, test.trigger, willSend)
 
-			got := takes(t, dispatcher, test.send, test.payload)
+			got := takesTwice(t, dispatcher, test.send, test.payload)
 			if got != test.taken {
-				t.Errorf("taken %t, want %t", got, test.taken)
+				t.Errorf("taken %v, want %v", got, test.taken)
 			}
 		})
 	}
 }
+
+// takenTwice says whether the Dispatcher takes the same message twice.
+type takenTwice struct {
+	first, second bool
+}
+
+func takesTwice(
+	t *testing.T,
+	dispatcher *dispatch.Dispatcher,
+	action ocpp16j.Action,
+	payload string,
+) takenTwice {
+	t.Helper()
+
+	return takenTwice{
+		first:  takes(t, dispatcher, action, payload),
+		second: takes(t, dispatcher, action, payload),
+	}
+}
+
+// willSend is the status of a Charge Point that accepts a trigger.
+const willSend = "Accepted"
 
 // ask sends the CALL with the Action that asks for the message.
 func ask(
@@ -236,11 +276,69 @@ func ask(
 
 	err := dispatcher.Sending(
 		context.Background(), chargePointId, stationCall(
-			t, action, `{"requestedMessage":"`+message+`"}`,
+			t, action, `{"requestedMessage":`+message+`}`,
 		),
 	)
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+// answered gives the Dispatcher the answer to the CALL with the Action. The
+// Action is empty for an answer that came after the timeout.
+func answered(
+	t *testing.T,
+	dispatcher *dispatch.Dispatcher,
+	action ocpp16j.Action,
+	status string,
+) {
+	t.Helper()
+
+	answer, err := ocpp16j.NewCallResult(
+		stationCall(t, ocpp16j.ActionHeartbeat, noFields).UniqueId(),
+		json.RawMessage(`{"status":"`+status+`"}`),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = dispatcher.Answered(
+		context.Background(), chargePointId, action, answer,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Only the answer that accepts the trigger lets the message in (section 5.17).
+// It also counts when it came after the timeout of the CALL.
+func TestDispatcher_Answered(t *testing.T) {
+	t.Parallel()
+
+	const trigger = ocpp16j.ActionTriggerMessage
+
+	for name, test := range map[string]struct {
+		action ocpp16j.Action
+		status string
+		taken  bool
+	}{
+		"accepted":     {trigger, willSend, true},
+		"late":         {"", willSend, true},
+		"rejected":     {trigger, "Rejected", false},
+		"another CALL": {ocpp16j.ActionReset, willSend, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			dispatcher := registered(t, types.RegistrationStatusPending)
+			ask(t, dispatcher, trigger, `"Heartbeat"`)
+			answered(t, dispatcher, test.action, test.status)
+
+			got := takes(t, dispatcher, ocpp16j.ActionHeartbeat, noFields)
+			if got != test.taken {
+				t.Errorf("taken %t, want %t", got, test.taken)
+			}
+		})
 	}
 }
 

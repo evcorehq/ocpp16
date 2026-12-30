@@ -22,6 +22,15 @@ with the section names of Conventional Changelog. The project follows
   a message that a TriggerMessage.req or an ExtendedTriggerMessage.req asked for
   (section 4.2; OCPP-J errata v1.0, item 3.8). Before, the Dispatcher answered
   it as one of an accepted Charge Point.
+- **BREAKING:** In status Pending, a Charge Point may send the message of a
+  TriggerMessage or an ExtendedTriggerMessage only after it accepted that CALL
+  (section 5.17), and only once when the CALL asks for one message. Before, a
+  trigger that the Charge Point refused, or that never went out, let it send the
+  message without end. Call the new `Dispatcher.Answered` with each answer of
+  the Charge Point. `ChargePoint.Triggered` returns the new type `Instruction`,
+  and a store must keep all of its fields.
+- A message that was triggered stays allowed when the station boots again and
+  gets the status Pending again. Before, the rest of a report got SecurityError.
 
 ### Build System
 
