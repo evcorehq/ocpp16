@@ -13,6 +13,8 @@ with the section names of Conventional Changelog. The project follows
 - `dispatch.ErrBootTriggered`: `Dispatcher.Sending` refuses a TriggerMessage for
   a BootNotification to a Charge Point that the Central System accepted (section
   5.17, errata v4.0, item 3.40).
+- `dispatch.Config.ReceivedAt` says when the message arrived. The events carry
+  that time, and the answers carry the current time.
 
 ### Bug Fixes
 

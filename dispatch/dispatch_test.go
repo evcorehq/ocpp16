@@ -62,9 +62,10 @@ func wire(t *testing.T, message ocpp16j.Message) string {
 // withoutDecider returns a Dispatcher with an empty store and no Decider.
 func withoutDecider() *dispatch.Dispatcher {
 	return dispatch.New(dispatch.Config{
-		Store:   memstore.New(),
-		Decider: nil,
-		Now:     fixedNow,
+		Store:      memstore.New(),
+		Decider:    nil,
+		Now:        fixedNow,
+		ReceivedAt: time.Time{},
 	})
 }
 

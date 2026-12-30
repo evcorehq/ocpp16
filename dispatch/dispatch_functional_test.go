@@ -233,7 +233,9 @@ func newDispatcher(
 	store dispatch.Store,
 	decider *fakeDecider,
 ) *dispatch.Dispatcher {
-	config := dispatch.Config{Store: store, Decider: nil, Now: clock}
+	config := dispatch.Config{
+		Store: store, Decider: nil, Now: clock, ReceivedAt: time.Time{},
+	}
 	if decider != nil {
 		config.Decider = *decider
 	}
@@ -353,9 +355,10 @@ func TestHandleCall_DataTransferUnknownVendorWithData(t *testing.T) {
 	store := memstore.New()
 
 	answer, err := dispatch.New(dispatch.Config{
-		Store:   store,
-		Decider: unknownVendor{fakeDecider: *answering()},
-		Now:     clock,
+		Store:      store,
+		Decider:    unknownVendor{fakeDecider: *answering()},
+		Now:        clock,
+		ReceivedAt: time.Time{},
 	}).HandleCall(
 		context.Background(), chargePointId,
 		stationCall(t, ocpp16j.ActionDataTransfer,

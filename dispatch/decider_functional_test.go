@@ -100,6 +100,7 @@ func TestHandleCall_EmptyAnswer(t *testing.T) {
 
 			got, err := handle(t, dispatch.New(dispatch.Config{
 				Store: store, Decider: emptyDecider{}, Now: clock,
+				ReceivedAt: time.Time{},
 			}), action, test.payload)
 			if got != test.want || err == nil {
 				t.Errorf("got %s, %v, want %s and the reason",
@@ -139,9 +140,10 @@ func TestHandleCall_DeciderTimeout(t *testing.T) {
 	left := make(chan time.Duration, one)
 
 	_, err := handle(t, dispatch.New(dispatch.Config{
-		Store:   memstore.New(),
-		Decider: timedDecider{emptyDecider: emptyDecider{}, left: left},
-		Now:     clock,
+		Store:      memstore.New(),
+		Decider:    timedDecider{emptyDecider: emptyDecider{}, left: left},
+		Now:        clock,
+		ReceivedAt: time.Time{},
 	}), ocpp16j.ActionAuthorize, tagPayload)
 	if !errors.Is(err, errNoAnswer) {
 		t.Fatal(err)
