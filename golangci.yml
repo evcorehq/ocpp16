@@ -84,6 +84,7 @@ linters:
             - $gostd
             - github.com/evcorehq/ocpp16
             - github.com/evcorehq/ocpp16j
+            - github.com/evcorehq/ocpp16j
             - github.com/evcorehq/ocpp16messages
             - github.com/evcorehq/ocpp16types
             - github.com/evcorehq/ocppsecurity
@@ -100,6 +101,7 @@ linters:
             - github.com/evcorehq/ocpp16/chargepoint
             - github.com/evcorehq/ocpp16/events
             - github.com/evcorehq/ocpp16/transaction
+            - github.com/evcorehq/ocpp16j
             - github.com/evcorehq/ocpp16messages
             - github.com/evcorehq/ocpp16types
   exclusions:

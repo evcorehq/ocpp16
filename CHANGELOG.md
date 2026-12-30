@@ -8,6 +8,21 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+### Features
+
+- `outbound.CheckCall` applies the rules of `outbound.NewCall` to a Call that
+  another program built, for example the CSMS.
+- `chargepoint.ChargePoint` has `Trigger`, `Triggered` and `MaySend`. A store
+  must keep `Triggered`: it restores it with `Trigger`, after `Boot`.
+
+### Bug Fixes
+
+- A Charge Point with the status Pending or Rejected gets the CallError
+  SecurityError for each Call but a BootNotification.req and, in status Pending,
+  a message that a TriggerMessage.req or an ExtendedTriggerMessage.req asked for
+  (section 4.2; OCPP-J errata v1.0, item 3.8). Before, the Dispatcher answered
+  it as one of an accepted Charge Point.
+
 ### Build System
 
 - CI keeps the Go modules and the compiled code between runs, and skips its jobs

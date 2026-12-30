@@ -60,7 +60,9 @@ type Config struct {
 }
 
 // Dispatcher answers the Calls of Charge Points. It is safe for concurrent
-// use when its Store and Decider are.
+// use when its Store and Decider are, for different Charge Points. Handle the
+// messages of one Charge Point one at a time: a Charge Point waits for the
+// answer to a Call before it sends the next (OCPP-J 1.6, section 4.1.1).
 //
 // The zero value is not a valid Dispatcher. Use [New].
 type Dispatcher struct {
@@ -112,12 +114,28 @@ type handler func(
 // Point, such as a Payload that breaks a rule, comes with a nil error. The
 // store then has a [chargepoint.CallRefused] event with the Payload.
 //
+// A Charge Point with the status Pending or Rejected gets the CallError
+// SecurityError for a Call that [chargepoint.ChargePoint.MaySend] does not
+// allow, as OCPP-J 1.6 recommends (errata v1.0, item 3.8). It leaves no event.
+//
 //nolint:ireturn // The answer is a CallResult or a CallError.
 func (d *Dispatcher) HandleCall(
 	ctx context.Context,
 	identity chargepoint.Identity,
 	call ocpp16j.Call,
 ) (ocpp16j.Message, error) {
+	chargePoint, err := d.chargePoint(ctx, identity)
+	if err != nil {
+		return internalError(call.UniqueId(), err)
+	}
+
+	if !chargePoint.MaySend(call.Action()) {
+		return newCallError(
+			call.UniqueId(), ocpp16j.ErrorCodeSecurityError,
+			"The Central System has not accepted the Charge Point",
+		)
+	}
+
 	handle, known := handlers()[call.Action()]
 	if !known {
 		return d.refuseAction(ctx, identity, call)
