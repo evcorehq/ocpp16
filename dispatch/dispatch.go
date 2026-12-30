@@ -146,6 +146,8 @@ func (d *Dispatcher) HandleCall(
 		return d.refuse(ctx, identity, call, fault)
 	}
 
+	fault = errors.Join(fault, d.completed(ctx, chargePoint, call.Action()))
+
 	result, err := ocpp16j.NewCallResult(call.UniqueId(), payload)
 	if err != nil {
 		return internalError(

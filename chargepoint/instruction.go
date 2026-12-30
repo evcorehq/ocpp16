@@ -1,0 +1,121 @@
+package chargepoint
+
+import (
+	"slices"
+
+	"github.com/evcorehq/ocpp16j"
+	types "github.com/evcorehq/ocpp16types"
+)
+
+const (
+	// maxInstructions bounds the instructions that a ChargePoint keeps. The
+	// Central System has one CALL in flight, so only instructions that got no
+	// answer add up.
+	maxInstructions = 64
+	// one is the length of one instruction in a slice, and noIndex what
+	// slices.IndexFunc returns when it finds none.
+	one     = 1
+	noIndex = -1
+)
+
+// Instruction is a message that the Central System told the Charge Point to
+// send while its registration status is Pending (OCPP 1.6, section 4.2). A
+// ChargePoint keeps it from the CALL of the Central System until the Charge
+// Point sent the message. A store can keep it as JSON.
+type Instruction struct {
+	// MessageId is the message ID of the CALL that asks for the message.
+	MessageId string `json:"messageId"`
+	// Action is the Action of the message.
+	Action ocpp16j.Action `json:"action"`
+	// Once is true when the CALL asks for one message, such as a Heartbeat.
+	// It is false when it can ask for more, such as the MeterValues of every
+	// connector.
+	Once bool `json:"once"`
+	// Accepted is true once the Charge Point answered that it will send the
+	// message.
+	Accepted bool `json:"accepted"`
+}
+
+// Trigger returns the Charge Point after the Central System told it to send a
+// message. It matters only while the registration status is Pending; otherwise
+// Trigger returns c unchanged. The Charge Point may send the message once it
+// accepted the instruction: see [ChargePoint.Accept].
+func (c ChargePoint) Trigger(instruction Instruction) ChargePoint {
+	if c.registrationStatus != types.RegistrationStatusPending {
+		return c
+	}
+
+	kept := append(slices.Clone(c.triggered), instruction)
+	c.triggered = kept[max(len(kept), maxInstructions)-maxInstructions:]
+
+	return c
+}
+
+// Triggered returns the instructions that the Charge Point has not completed,
+// in the order of [ChargePoint.Trigger].
+func (c ChargePoint) Triggered() []Instruction {
+	return slices.Clone(c.triggered)
+}
+
+// Accept returns the Charge Point after it accepted the CALL with the message
+// ID, and whether that changed it. It may send the message of the instruction
+// from now on.
+func (c ChargePoint) Accept(messageId string) (ChargePoint, bool) {
+	index := slices.IndexFunc(c.triggered, awaits(messageId))
+	if index == noIndex {
+		return c, false
+	}
+
+	c.triggered = slices.Clone(c.triggered)
+	c.triggered[index].Accepted = true
+
+	return c, true
+}
+
+// Refuse returns the Charge Point after it did not accept the CALL with the
+// message ID, and whether that changed it. The instruction is over.
+func (c ChargePoint) Refuse(messageId string) (ChargePoint, bool) {
+	return c.without(awaits(messageId))
+}
+
+// Sent returns the Charge Point after it sent the message with the Action, and
+// whether that changed it. It ends the oldest instruction for one such message
+// that the Charge Point accepted.
+func (c ChargePoint) Sent(action ocpp16j.Action) (ChargePoint, bool) {
+	return c.without(func(kept Instruction) bool {
+		return kept.Accepted && kept.Action == action && kept.Once
+	})
+}
+
+// without returns c without the oldest instruction that matches, and whether
+// there was one.
+func (c ChargePoint) without(
+	matches func(Instruction) bool,
+) (ChargePoint, bool) {
+	index := slices.IndexFunc(c.triggered, matches)
+	if index == noIndex {
+		return c, false
+	}
+
+	c.triggered = slices.Delete(
+		slices.Clone(c.triggered), index, index+one,
+	)
+
+	return c, true
+}
+
+// awaits returns a test for the instruction of the CALL with the message ID
+// that has no answer yet.
+func awaits(messageId string) func(Instruction) bool {
+	return func(kept Instruction) bool {
+		return kept.MessageId == messageId && !kept.Accepted
+	}
+}
+
+// instructed reports whether the Charge Point accepted an instruction to send
+// a message with the Action.
+func (c ChargePoint) instructed(action ocpp16j.Action) bool {
+	return slices.ContainsFunc(c.triggered, func(kept Instruction) bool {
+		return kept.Accepted && kept.Action == action
+	})
+}

@@ -4,7 +4,6 @@ package chargepoint_test
 
 import (
 	"errors"
-	"slices"
 	"testing"
 
 	"github.com/evcorehq/ocpp16/chargepoint"
@@ -149,29 +148,82 @@ func TestBoot_InvalidStatus(t *testing.T) {
 	}
 }
 
-// A message counts as asked for until the next BootNotification.conf, and only
-// in status Pending (section 4.2).
+// told returns the instruction to send a Heartbeat.req.
+func told(once bool) chargepoint.Instruction {
+	return chargepoint.Instruction{
+		MessageId: callId, Action: ocpp16j.ActionHeartbeat,
+		Once: once, Accepted: false,
+	}
+}
+
+// Only an instruction that the Charge Point accepted lets it send a message,
+// and only in status Pending (sections 4.2 and 5.17).
 func TestChargePoint_Trigger(t *testing.T) {
 	t.Parallel()
 
 	const asked = ocpp16j.ActionHeartbeat
 
 	pending := bootedWith(t, types.RegistrationStatusPending)
-	triggered := pending.Trigger(asked).Trigger(asked)
-
-	if got := triggered.Triggered(); !slices.Equal(
-		got, []ocpp16j.Action{asked},
-	) {
-		t.Errorf("Triggered() = %v, want [%s]", got, asked)
-	}
-
-	if !triggered.MaySend(asked) || pending.MaySend(asked) {
-		t.Error("only the Charge Point that was asked may send")
-	}
-
 	rejected := bootedWith(t, types.RegistrationStatusRejected)
-	if rejected.Trigger(asked).MaySend(asked) {
-		t.Error("a rejected Charge Point may send")
+	noted := pending.Trigger(told(true))
+	refused, _ := noted.Refuse(callId)
+	instructed, _ := noted.Accept(callId)
+	other, _ := noted.Accept("another")
+
+	for name, test := range map[string]struct {
+		chargePoint chargepoint.ChargePoint
+		want        bool
+	}{
+		"not asked":      {pending, false},
+		"not answered":   {noted, false},
+		"refused":        {refused, false},
+		"instructed":     {instructed, true},
+		"another answer": {other, false},
+		"rejected":       {rejected.Trigger(told(true)), false},
+		"pending again": {
+			reboot(t, instructed, types.RegistrationStatusPending), true,
+		},
+		"rejected later": {
+			reboot(t, instructed, types.RegistrationStatusRejected), false,
+		},
+	} {
+		if got := test.chargePoint.MaySend(asked); got != test.want {
+			t.Errorf("%s: got %t, want %t", name, got, test.want)
+		}
+	}
+}
+
+// An instruction for one message ends with that message.
+func TestChargePoint_Sent(t *testing.T) {
+	t.Parallel()
+
+	const asked = ocpp16j.ActionHeartbeat
+
+	for _, once := range []bool{true, false} {
+		instructed, _ := bootedWith(t, types.RegistrationStatusPending).
+			Trigger(told(once)).Accept(callId)
+
+		sent, changed := instructed.Sent(asked)
+		if changed != once || sent.MaySend(asked) == once {
+			t.Errorf("once %t: changed %t, may send %t", once, changed,
+				sent.MaySend(asked))
+		}
+	}
+}
+
+// A Charge Point that never answers does not fill the store.
+func TestChargePoint_Trigger_bounded(t *testing.T) {
+	t.Parallel()
+
+	const calls, most = 100, 64
+
+	pending := bootedWith(t, types.RegistrationStatusPending)
+	for range calls {
+		pending = pending.Trigger(told(true))
+	}
+
+	if got := len(pending.Triggered()); got != most {
+		t.Errorf("got %d instructions, want %d", got, most)
 	}
 }
 
@@ -181,9 +233,21 @@ func bootedWith(
 ) chargepoint.ChargePoint {
 	t.Helper()
 
-	booted, _, err := chargepoint.New(identity).Boot(
-		bootRequest(t), bootResponse(t, status),
-	)
+	return reboot(t, chargepoint.New(identity), status)
+}
+
+// callId is the message ID of a CALL of the Central System.
+const callId = "m1"
+
+// reboot returns the Charge Point after another BootNotification.
+func reboot(
+	t *testing.T,
+	chargePoint chargepoint.ChargePoint,
+	status types.RegistrationStatus,
+) chargepoint.ChargePoint {
+	t.Helper()
+
+	booted, _, err := chargePoint.Boot(bootRequest(t), bootResponse(t, status))
 	if err != nil {
 		t.Fatal(err)
 	}
