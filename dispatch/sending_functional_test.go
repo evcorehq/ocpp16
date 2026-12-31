@@ -531,20 +531,63 @@ func (s *failingSave) SaveChargePoint(
 	return s.Store.SaveChargePoint(ctx, chargePoint, saved...)
 }
 
-// The Charge Point may send the message of a trigger once (section 4.2). So the
-// Central System answers it with a CALLRESULT only when the store has the end
-// of the trigger. After the CALLERROR the Charge Point can send it again.
-func TestDispatcher_HandleCall_triggerNotEnded(t *testing.T) {
+// The Charge Point may send the message of a trigger once (section 4.2). After
+// a fault of the store it can send it again, and nothing is stored twice.
+func TestDispatcher_HandleCall_triggerStoreFault(t *testing.T) {
 	t.Parallel()
 
-	const (
-		trigger = ocpp16j.ActionTriggerMessage
-		status  = ocpp16j.ActionStatusNotification
-		payload = `{"connectorId":0,"errorCode":"NoError",` +
-			`"status":"Available"}`
-		// The handler saves the status, and then the trigger ends.
-		endOfTrigger = 2
+	// First the trigger ends, and then the handler saves the status.
+	const endOfTrigger, handled = 1, 2
+
+	for _, fails := range []int{endOfTrigger, handled} {
+		saves, dispatcher := triggeredStatus(t)
+		saves.fails = saves.saves + fails
+		before := saves.Events()
+
+		answer, err := handle(
+			t, dispatcher, ocpp16j.ActionStatusNotification, wholePoint,
+		)
+		if !strings.Contains(answer, "InternalError") ||
+			!errors.Is(err, errStore) {
+			t.Errorf("got %s, %v; want the fault of the store", answer, err)
+		}
+
+		if got := saves.Events(); len(got) != len(before) {
+			t.Errorf("save %d fails: got events %v, want %v", fails, got,
+				before)
+		}
+
+		wantOnce(t, dispatcher)
+	}
+}
+
+// A message that the Central System refuses does not use up the trigger.
+func TestDispatcher_HandleCall_triggerRefused(t *testing.T) {
+	t.Parallel()
+
+	_, dispatcher := triggeredStatus(t)
+
+	answer, err := handle(
+		t, dispatcher, ocpp16j.ActionStatusNotification,
+		strings.ReplaceAll(wholePoint, "Available", "Unknown"),
 	)
+	if err != nil || !strings.Contains(answer, "PropertyConstraintViolation") {
+		t.Errorf("got %s, %v; want PropertyConstraintViolation", answer, err)
+	}
+
+	wantOnce(t, dispatcher)
+}
+
+// wholePoint is the status of connectorId 0.
+const wholePoint = `{"connectorId":0,"errorCode":"NoError",` +
+	`"status":"Available"}`
+
+// triggeredStatus returns the Dispatcher of a pending Charge Point that
+// accepted a trigger for its status.
+func triggeredStatus(t *testing.T) (*failingSave, *dispatch.Dispatcher) {
+	t.Helper()
+
+	const trigger = ocpp16j.ActionTriggerMessage
 
 	saves := new(failingSave)
 	saves.Store = memstore.New()
@@ -566,15 +609,16 @@ func TestDispatcher_HandleCall_triggerNotEnded(t *testing.T) {
 	ask(t, dispatcher, trigger, `"StatusNotification","connectorId":0`)
 	answered(t, dispatcher, trigger, willSend)
 
-	saves.fails = saves.saves + endOfTrigger
+	return saves, dispatcher
+}
 
-	answer, err := handle(t, dispatcher, status, payload)
-	if !strings.Contains(answer, "InternalError") ||
-		!errors.Is(err, errStore) {
-		t.Errorf("got %s, %v; want InternalError and the fault", answer, err)
-	}
+// wantOnce checks that the Central System takes the status once.
+func wantOnce(t *testing.T, dispatcher *dispatch.Dispatcher) {
+	t.Helper()
 
-	got := takesTwice(t, dispatcher, status, payload)
+	got := takesTwice(
+		t, dispatcher, ocpp16j.ActionStatusNotification, wholePoint,
+	)
 	if got != (takenTwice{first: true, second: false}) {
 		t.Errorf("taken %v, want once", got)
 	}

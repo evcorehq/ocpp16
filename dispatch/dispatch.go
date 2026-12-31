@@ -141,30 +141,9 @@ func (d *Dispatcher) HandleCall(
 		return d.refuseAction(ctx, identity, call)
 	}
 
-	payload, fault := handle(ctx, d, identity, call.Payload())
+	payload, fault := d.run(ctx, handle, chargePoint, call)
 	if payload == nil {
 		return d.refuse(ctx, identity, call, fault)
-	}
-
-	return d.accept(ctx, chargePoint, call, payload, fault)
-}
-
-// accept ends the instruction that a Call completes, and answers the Call with
-// the payload and the fault of its handler. When the store cannot save the end,
-// the answer is a CallError: after a CallResult, the Charge Point could send
-// the message of one trigger again (section 4.2).
-//
-//nolint:ireturn // The answer is a CallResult or a CallError.
-func (d *Dispatcher) accept(
-	ctx context.Context,
-	chargePoint chargepoint.ChargePoint,
-	call ocpp16j.Call,
-	payload json.RawMessage,
-	fault error,
-) (ocpp16j.Message, error) {
-	err := d.completed(ctx, chargePoint, call)
-	if err != nil {
-		return internalError(call.UniqueId(), errors.Join(fault, err))
 	}
 
 	result, err := ocpp16j.NewCallResult(call.UniqueId(), payload)
