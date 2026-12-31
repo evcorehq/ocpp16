@@ -109,3 +109,39 @@ func ExampleDispatcher_Sending() {
 	// false
 	// true
 }
+
+// The CALL could not go out, so no answer can belong to it.
+func ExampleDispatcher_Discard() {
+	const identity = "CP001"
+
+	ctx := context.Background()
+	dispatcher := dispatch.New(dispatch.Config{
+		Store: memstore.New(), Decider: nil, Now: nil,
+	})
+
+	message, err := ocpp16j.Parse([]byte(
+		`[2,"19223203","TriggerMessage",{"requestedMessage":"Heartbeat"}]`,
+	))
+	if err != nil {
+		fmt.Println(err)
+
+		return
+	}
+
+	trigger, isCall := message.(ocpp16j.Call)
+	if !isCall {
+		return
+	}
+
+	err = dispatcher.Sending(ctx, identity, trigger)
+	if err != nil {
+		fmt.Println(err)
+
+		return
+	}
+
+	// The write to the WebSocket failed: the Charge Point is offline.
+	err = dispatcher.Discard(ctx, identity, trigger.UniqueId().String())
+	fmt.Println(err)
+	// Output: <nil>
+}
