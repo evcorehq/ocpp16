@@ -8,6 +8,8 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+## [v0.5.0] - 2026-12-31
+
 ### Features
 
 - `outbound.CheckCall` checks a Call that another program built, for example the
@@ -42,6 +44,9 @@ with the section names of Conventional Changelog. The project follows
 - `outbound.NewCall` and `outbound.CheckCall` refuse a `connectorId` under 0 in
   SetChargingProfile, GetCompositeSchedule and ClearChargingProfile (section
   3.8).
+- The rules of `ocpp16j` v1.2.3 apply. A GetCompositeSchedule.conf with a
+  `startSchedule` is refused (errata v4.0, item 3.57). A dateTime can have a leap
+  second and more than 9 digits in the fraction of a second (section 3.15).
 
 ### Build System
 
