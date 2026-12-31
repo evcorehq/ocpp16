@@ -74,7 +74,8 @@
 // message that a CALL asks for, so call it before the CALL goes out.
 // [Dispatcher.Answered] notes that the Charge Point accepted the CALL, so call
 // it with each answer. The Charge Point may send the message from then on, and
-// no more often than the CALL asks for. The store must keep
+// no more often than the CALL asks for. [Dispatcher.Discard] ends the note of a
+// CALL that never went out. The store must keep
 // [chargepoint.ChargePoint.Triggered] with the Charge Point.
 //
 // # CALLs of the Central System
