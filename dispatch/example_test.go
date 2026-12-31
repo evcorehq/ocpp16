@@ -140,7 +140,8 @@ func ExampleDispatcher_Discard() {
 		return
 	}
 
-	// The write to the WebSocket failed: the Charge Point is offline.
+	// The Charge Point is offline, so nothing of the CALL went out. When that is
+	// not sure, do not call Discard: the answer can still come.
 	err = dispatcher.Discard(ctx, identity, trigger.UniqueId().String())
 	fmt.Println(err)
 	// Output: <nil>
