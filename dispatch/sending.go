@@ -32,9 +32,11 @@ var ErrBootTriggered = errors.New(
 // BootNotification in status Accepted, with [ErrBootTriggered] (section 5.17,
 // errata v4.0, item 3.40).
 //
-// In status Pending it notes the message that a TriggerMessage or an
-// ExtendedTriggerMessage asks for. HandleCall takes that message (section 4.2)
-// once [Dispatcher.Answered] got the answer that accepts the CALL.
+// It notes the message that a TriggerMessage or an ExtendedTriggerMessage asks
+// for. In status Pending, HandleCall takes that message (section 4.2) once
+// [Dispatcher.Answered] got the answer that accepts the CALL. The status can
+// become Pending after the CALL went out, so Sending notes it in every status.
+// Call [Dispatcher.Discard] when the CALL never goes out.
 //
 // The rules for the content of a request are in package outbound.
 //
@@ -56,18 +58,17 @@ func (d *Dispatcher) Sending(
 		return fmt.Errorf("%w: %s", ErrNotAccepted, call.Action())
 	}
 
-	//nolint:exhaustive // In every other status nothing is left to do.
-	switch status {
-	case types.RegistrationStatusAccepted:
-		return checkTrigger(call)
-	case types.RegistrationStatusPending:
-		return d.trigger(ctx, chargePoint, call)
-	default:
-		return nil
+	if status == types.RegistrationStatusAccepted {
+		err = checkTrigger(call)
+		if err != nil {
+			return err
+		}
 	}
+
+	return d.trigger(ctx, chargePoint, call)
 }
 
-// trigger notes the message that call asks a pending Charge Point for. An
+// trigger notes the message that call asks the Charge Point for. An
 // unanswered instruction of an earlier CALL with the same message ID is over,
 // also when call asks for no message.
 func (d *Dispatcher) trigger(
@@ -85,16 +86,7 @@ func (d *Dispatcher) trigger(
 		chargePoint, changed = chargePoint.Trigger(instruction), true
 	}
 
-	if !changed {
-		return nil
-	}
-
-	err = d.store.SaveChargePoint(ctx, chargePoint)
-	if err != nil {
-		return fmt.Errorf("dispatch: save: %w", err)
-	}
-
-	return nil
+	return d.saveChanged(ctx)(chargePoint, changed)
 }
 
 // checkTrigger refuses a TriggerMessage.req for a BootNotification.req: "Once a

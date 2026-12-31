@@ -44,22 +44,53 @@ func (d *Dispatcher) Answered(
 		return err
 	}
 
-	note := chargePoint.Refuse
 	if isAccepted(answer) {
-		note = chargePoint.Accept
+		return d.saveChanged(ctx)(
+			chargePoint.Accept(answer.UniqueId().String()),
+		)
 	}
 
-	chargePoint, changed := note(answer.UniqueId().String())
-	if !changed {
+	return d.saveChanged(ctx)(
+		chargePoint.Refuse(answer.UniqueId().String()),
+	)
+}
+
+// Discard ends the instruction of a CALL that never went out. No answer can
+// belong to such a CALL, so none may let the Charge Point send a message
+// (section 4.2). For any other CALL, and for one that the Charge Point
+// answered, it changes nothing.
+//
+// Call it while no message of the same Charge Point is handled, and never for a
+// CALL that went out: its answer can still come.
+func (d *Dispatcher) Discard(
+	ctx context.Context,
+	identity chargepoint.Identity,
+	messageId string,
+) error {
+	chargePoint, err := d.chargePoint(ctx, identity)
+	if err != nil {
+		return err
+	}
+
+	return d.saveChanged(ctx)(chargePoint.Refuse(messageId))
+}
+
+// saveChanged returns the function that saves a Charge Point that changed.
+func (d *Dispatcher) saveChanged(
+	ctx context.Context,
+) func(chargepoint.ChargePoint, bool) error {
+	return func(chargePoint chargepoint.ChargePoint, changed bool) error {
+		if !changed {
+			return nil
+		}
+
+		err := d.store.SaveChargePoint(ctx, chargePoint)
+		if err != nil {
+			return fmt.Errorf("dispatch: save: %w", err)
+		}
+
 		return nil
 	}
-
-	err = d.store.SaveChargePoint(ctx, chargePoint)
-	if err != nil {
-		return fmt.Errorf("dispatch: save: %w", err)
-	}
-
-	return nil
 }
 
 // completed ends the instruction that the message of the Charge Point
@@ -70,7 +101,7 @@ func (d *Dispatcher) completed(
 	before chargepoint.ChargePoint,
 	call ocpp16j.Call,
 ) error {
-	if before.RegistrationStatus() != types.RegistrationStatusPending {
+	if before.Triggered() == nil {
 		return nil
 	}
 
@@ -79,17 +110,7 @@ func (d *Dispatcher) completed(
 		return err
 	}
 
-	chargePoint, changed := chargePoint.Sent(messageOf(call))
-	if !changed {
-		return nil
-	}
-
-	err = d.store.SaveChargePoint(ctx, chargePoint)
-	if err != nil {
-		return fmt.Errorf("dispatch: save: %w", err)
-	}
-
-	return nil
+	return d.saveChanged(ctx)(chargePoint.Sent(messageOf(call)))
 }
 
 // messageOf returns what a CALL of the Charge Point is about. It leaves out a
