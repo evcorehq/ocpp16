@@ -131,8 +131,8 @@ func (d *Dispatcher) run(
 // instruction again.
 const reopenTimeout = 5 * time.Second
 
-// reopen saves the Charge Point with its instruction again. It does so also when
-// ctx is over, which can be why the handler failed.
+// reopen saves the Charge Point with its instruction again. It does so also
+// when ctx is over, which can be why the handler failed.
 func (d *Dispatcher) reopen(
 	ctx context.Context,
 	chargePoint chargepoint.ChargePoint,
