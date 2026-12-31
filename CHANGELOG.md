@@ -8,6 +8,8 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+## [v0.5.1] - 2027-01-01
+
 ### Bug Fixes
 
 - `dispatch.Dispatcher.Answered` takes a trigger as accepted only when the
@@ -17,6 +19,8 @@ with the section names of Conventional Changelog. The project follows
   the message. When the store cannot save it, the Charge Point gets
   InternalError and can send the message again. Before, it got the CALLRESULT,
   and could send the message of one trigger twice (section 4.2).
+- The time of a leap second with a fraction, such as `23:59:60.9Z`, no longer
+  comes after a later time.
 
 ## [v0.5.0] - 2026-12-31
 

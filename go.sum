@@ -2,7 +2,7 @@ github.com/evcorehq/ocpp16j v1.2.3 h1:HmDOVMtcTT/Cjxk9/m9x1lda38TWgNNedCoEqT/Z8o
 github.com/evcorehq/ocpp16j v1.2.3/go.mod h1:UGsyIgCXYnP5WWaatdx25XirRvamkd461uccq0yTZ00=
 github.com/evcorehq/ocpp16messages v1.3.3 h1:cKD6Ss9viuFiRJMP1dj+gEnvxtG53OiBu3Oc3vSP1IA=
 github.com/evcorehq/ocpp16messages v1.3.3/go.mod h1:yYbTs1o5keT9zfUD31NR2jIBqM92fM/77isxIvtE884=
-github.com/evcorehq/ocpp16types v1.2.2 h1:nz/tQQ3JbFx78bRpcm53UAlnO4hVls3BSh7jxRB1peU=
-github.com/evcorehq/ocpp16types v1.2.2/go.mod h1:cLktvs0djJfvocNf6Wvh1k64V5xzHIuKf6L0bbjYc2Q=
+github.com/evcorehq/ocpp16types v1.2.3 h1:4eSCdixrcwbGnyC0/jOy10TuVDEV9GeyZy8xNMFPy8o=
+github.com/evcorehq/ocpp16types v1.2.3/go.mod h1:cLktvs0djJfvocNf6Wvh1k64V5xzHIuKf6L0bbjYc2Q=
 github.com/evcorehq/ocppsecurity v0.3.0 h1:eEcbmBTQGCST9wA210k3zesKDxrrPGNrLkkpW66+DVc=
 github.com/evcorehq/ocppsecurity v0.3.0/go.mod h1:vDHeRpxtd9GnXCh5Gwg6jg/h3lEjjpABclztB3JcPLg=
