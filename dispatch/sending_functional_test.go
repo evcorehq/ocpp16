@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -297,9 +298,21 @@ func answered(
 ) {
 	t.Helper()
 
+	answeredWith(t, dispatcher, action, `{"status":"`+status+`"}`)
+}
+
+// answeredWith is answered with a whole payload.
+func answeredWith(
+	t *testing.T,
+	dispatcher *dispatch.Dispatcher,
+	action ocpp16j.Action,
+	payload string,
+) {
+	t.Helper()
+
 	answer, err := ocpp16j.NewCallResult(
 		stationCall(t, ocpp16j.ActionHeartbeat, noFields).UniqueId(),
-		json.RawMessage(`{"status":"`+status+`"}`),
+		json.RawMessage(payload),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -466,5 +479,103 @@ func TestDispatcher_Sending_storeFault(t *testing.T) {
 	)
 	if !errors.Is(err, errStore) || errors.Is(err, dispatch.ErrNotAccepted) {
 		t.Errorf("Sending() = %v, want the error of the store", err)
+	}
+}
+
+// Only a valid answer accepts a trigger (OCPP-J 1.6, errata v1.0, item 3.1).
+// One that breaks a rule does not, also when it looks like Accepted, and also
+// when it came after the timeout.
+func TestDispatcher_Answered_invalid(t *testing.T) {
+	t.Parallel()
+
+	const trigger = ocpp16j.ActionTriggerMessage
+
+	for _, action := range []ocpp16j.Action{
+		trigger, ocpp16j.ActionExtendedTriggerMessage, "",
+	} {
+		for _, payload := range []string{
+			`{"STATUS":"Accepted"}`,
+			`{"status":"accepted"}`,
+			`{"status":"Accepted","other":1}`,
+			noFields,
+		} {
+			dispatcher := registered(t, types.RegistrationStatusPending)
+			ask(t, dispatcher, trigger, heartbeat)
+			answeredWith(t, dispatcher, action, payload)
+
+			if takes(t, dispatcher, ocpp16j.ActionHeartbeat, noFields) {
+				t.Errorf("%q, %s: the Heartbeat is taken", action, payload)
+			}
+		}
+	}
+}
+
+// failingSave is a store whose save number fails fails.
+type failingSave struct {
+	*memstore.Store
+
+	saves, fails int
+}
+
+func (s *failingSave) SaveChargePoint(
+	ctx context.Context,
+	chargePoint chargepoint.ChargePoint,
+	saved ...events.Record,
+) error {
+	s.saves++
+	if s.saves == s.fails {
+		return errStore
+	}
+
+	//nolint:wrapcheck // a test double
+	return s.Store.SaveChargePoint(ctx, chargePoint, saved...)
+}
+
+// The Charge Point may send the message of a trigger once (section 4.2). So the
+// Central System answers it with a CALLRESULT only when the store has the end
+// of the trigger. After the CALLERROR the Charge Point can send it again.
+func TestDispatcher_HandleCall_triggerNotEnded(t *testing.T) {
+	t.Parallel()
+
+	const (
+		trigger = ocpp16j.ActionTriggerMessage
+		status  = ocpp16j.ActionStatusNotification
+		payload = `{"connectorId":0,"errorCode":"NoError",` +
+			`"status":"Available"}`
+		// The handler saves the status, and then the trigger ends.
+		endOfTrigger = 2
+	)
+
+	saves := new(failingSave)
+	saves.Store = memstore.New()
+
+	dispatcher := dispatch.New(dispatch.Config{
+		Store: saves,
+		Decider: bootDecider{
+			fakeDecider: *answering(),
+			status:      types.RegistrationStatusPending,
+		},
+		Now: clock, ReceivedAt: time.Time{},
+	})
+
+	_, err := handle(t, dispatcher, ocpp16j.ActionBootNotification, bootPayload)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ask(t, dispatcher, trigger, `"StatusNotification","connectorId":0`)
+	answered(t, dispatcher, trigger, willSend)
+
+	saves.fails = saves.saves + endOfTrigger
+
+	answer, err := handle(t, dispatcher, status, payload)
+	if !strings.Contains(answer, "InternalError") ||
+		!errors.Is(err, errStore) {
+		t.Errorf("got %s, %v; want InternalError and the fault", answer, err)
+	}
+
+	got := takesTwice(t, dispatcher, status, payload)
+	if got != (takenTwice{first: true, second: false}) {
+		t.Errorf("taken %v, want once", got)
 	}
 }

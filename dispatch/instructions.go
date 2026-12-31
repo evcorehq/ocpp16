@@ -12,10 +12,6 @@ import (
 	types "github.com/evcorehq/ocpp16types"
 )
 
-// accepted is the status of the answer to a TriggerMessage.req or an
-// ExtendedTriggerMessage.req of a Charge Point that will send the message.
-const accepted = "Accepted"
-
 // Answered notes the answer of the Charge Point to a CALL of the Central
 // System. While the registration status is Pending, the Charge Point may send
 // the message that a TriggerMessage.req or an ExtendedTriggerMessage.req asked
@@ -101,7 +97,10 @@ func (d *Dispatcher) completed(
 	before chargepoint.ChargePoint,
 	call ocpp16j.Call,
 ) error {
-	if before.Triggered() == nil {
+	message := messageOf(call)
+
+	_, completes := before.Sent(message)
+	if !completes {
 		return nil
 	}
 
@@ -110,7 +109,7 @@ func (d *Dispatcher) completed(
 		return err
 	}
 
-	return d.saveChanged(ctx)(chargePoint.Sent(messageOf(call)))
+	return d.saveChanged(ctx)(chargePoint.Sent(message))
 }
 
 // messageOf returns what a CALL of the Charge Point is about. It leaves out a
@@ -135,20 +134,22 @@ func instructs(action ocpp16j.Action) bool {
 		action == ocpp16j.ActionExtendedTriggerMessage
 }
 
-// isAccepted reports whether answer is a CALLRESULT with status Accepted.
+// isAccepted reports whether answer is a valid CALLRESULT with status Accepted.
+// An answer that breaks a rule of OCPP-J accepts nothing (errata v1.0, item
+// 3.1).
+//
+// A TriggerMessage.conf and an ExtendedTriggerMessage.conf have the same field,
+// with the same values. So it reads each of them as a TriggerMessage.conf, also
+// when nobody knows the Action any more.
 func isAccepted(answer ocpp16j.Message) bool {
 	result, ok := answer.(ocpp16j.CallResult)
 	if !ok {
 		return false
 	}
 
-	var response struct {
-		Status string `json:"status"`
-	}
+	conf, err := ocpp16j.DecodePayload[triggermessage.Conf](result.Payload())
 
-	err := json.Unmarshal(result.Payload(), &response)
-
-	return err == nil && response.Status == accepted
+	return err == nil && conf.Status() == types.TriggerMessageStatusAccepted
 }
 
 // askedFor returns the instruction in a CALL. Its Action is empty when the CALL
