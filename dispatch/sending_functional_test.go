@@ -368,6 +368,76 @@ func TestDispatcher_Sending_sameMessageId(t *testing.T) {
 	}
 }
 
+// The Central System can answer Pending after the trigger went out: at the
+// first boot, or at a new one. It still instructed the Charge Point to send the
+// message (section 4.2).
+func TestDispatcher_Sending_beforePending(t *testing.T) {
+	t.Parallel()
+
+	chargePoints := memstore.New()
+	dispatcher := dispatch.New(dispatch.Config{
+		Store: chargePoints, Decider: nil, Now: clock, ReceivedAt: time.Time{},
+	})
+
+	for _, before := range []string{"none", willSend} {
+		ask(t, dispatcher, ocpp16j.ActionTriggerMessage, heartbeat)
+		boot(t, chargePoints, types.RegistrationStatusPending)
+		answered(t, dispatcher, ocpp16j.ActionTriggerMessage, willSend)
+
+		if !takes(t, dispatcher, ocpp16j.ActionHeartbeat, noFields) {
+			t.Errorf("status before %s: the message was refused", before)
+		}
+
+		if takes(t, dispatcher, ocpp16j.ActionHeartbeat, noFields) {
+			t.Errorf("status before %s: a second one was taken", before)
+		}
+
+		boot(t, chargePoints, types.RegistrationStatusAccepted)
+	}
+}
+
+// boot lets the Charge Point boot, and answers with the status.
+func boot(
+	t *testing.T,
+	chargePoints dispatch.Store,
+	status types.RegistrationStatus,
+) {
+	t.Helper()
+
+	_, err := handle(t, dispatch.New(dispatch.Config{
+		Store: chargePoints,
+		Decider: bootDecider{
+			fakeDecider: *answering(), status: status,
+		},
+		Now: clock, ReceivedAt: time.Time{},
+	}), ocpp16j.ActionBootNotification, bootPayload)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// No answer can belong to a CALL that never went out (section 4.2).
+func TestDispatcher_Discard(t *testing.T) {
+	t.Parallel()
+
+	dispatcher := registered(t, types.RegistrationStatusPending)
+	ask(t, dispatcher, ocpp16j.ActionTriggerMessage, heartbeat)
+
+	err := dispatcher.Discard(
+		context.Background(), chargePointId,
+		stationCall(t, ocpp16j.ActionHeartbeat, noFields).UniqueId().String(),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	answered(t, dispatcher, "", willSend)
+
+	if takes(t, dispatcher, ocpp16j.ActionHeartbeat, noFields) {
+		t.Error("the CALL never went out, and it let a Heartbeat in")
+	}
+}
+
 // takes reports whether the Dispatcher takes a Call. It refuses one with
 // SecurityError.
 func takes(

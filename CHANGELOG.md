@@ -34,6 +34,14 @@ with the section names of Conventional Changelog. The project follows
   one.
 - A message that was triggered stays allowed when the station boots again and
   gets the status Pending again. Before, the rest of a report got SecurityError.
+- A message that a TriggerMessage asked for is taken in status
+  Pending also when that CALL went out before the CSMS answered Pending
+  (section 4.2). Before, it got SecurityError.
+- The new `Dispatcher.Discard` ends the instruction of a CALL that never went
+  out. Before, an answer with its message ID let the station send the message.
+- `outbound.NewCall` and `outbound.CheckCall` refuse a `connectorId` under 0 in
+  SetChargingProfile, GetCompositeSchedule and ClearChargingProfile (section
+  3.8).
 
 ### Build System
 

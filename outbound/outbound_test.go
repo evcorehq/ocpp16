@@ -449,6 +449,36 @@ func TestNewCall_TxProfileOnNegativeConnector(t *testing.T) {
 	}
 }
 
+// "ID of the first connector MUST be 1", and "ConnectorId 0 is reserved for
+// addressing the entire Charge Point" (section 3.8). No connector is under 0.
+func TestCheckCall_negativeConnector(t *testing.T) {
+	t.Parallel()
+
+	uniqueId, err := ocpp16j.NewUniqueId(messageId)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for action, payload := range map[ocpp16j.Action]string{
+		ocpp16j.ActionSetChargingProfile: profileOn(
+			"-1", "TxDefaultProfile", "",
+		),
+		ocpp16j.ActionGetCompositeSchedule: `{"connectorId":-1,"duration":60}`,
+		ocpp16j.ActionClearChargingProfile: `{"connectorId":-1}`,
+	} {
+		call, err := ocpp16j.NewCall(uniqueId, action, json.RawMessage(payload))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		err = outbound.CheckCall(call)
+		if !errors.Is(err, outbound.ErrInvalidRequest) {
+			t.Errorf("%s: got %v, want %v", action, err,
+				outbound.ErrInvalidRequest)
+		}
+	}
+}
+
 // profileOn returns a SetChargingProfile.req. transaction is the field
 // transactionId, or empty.
 func profileOn(connector, purpose, transaction string) string {

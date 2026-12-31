@@ -39,9 +39,9 @@ func (m Message) covers(other Message) bool {
 }
 
 // Instruction is a message that the Central System told the Charge Point to
-// send while its registration status is Pending (OCPP 1.6, section 4.2). A
-// ChargePoint keeps it from the CALL of the Central System until the Charge
-// Point sent the message. A store can keep it as JSON.
+// send before or while its registration status is Pending (OCPP 1.6, section
+// 4.2). A ChargePoint keeps it from the CALL of the Central System until the
+// Charge Point sent the message. A store can keep it as JSON.
 type Instruction struct {
 	// Message is the message that the CALL asks for.
 	Message
@@ -65,13 +65,14 @@ func (i Instruction) clone() Instruction {
 }
 
 // Trigger returns the Charge Point after the Central System told it to send a
-// message. It matters only while the registration status is Pending; otherwise
+// message. The registration status can still become Pending while the CALL is
+// under way, so an instruction counts in every status but Rejected, in which
 // Trigger returns c unchanged. The Charge Point may send the message once it
 // accepted the instruction: see [ChargePoint.Accept]. An instruction that got
 // no answer ends when another CALL has its message ID, for example on a new
 // connection.
 func (c ChargePoint) Trigger(instruction Instruction) ChargePoint {
-	if c.registrationStatus != types.RegistrationStatusPending {
+	if c.registrationStatus == types.RegistrationStatusRejected {
 		return c
 	}
 

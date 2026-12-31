@@ -6,6 +6,8 @@ import (
 	"fmt"
 
 	"github.com/evcorehq/ocpp16j"
+	"github.com/evcorehq/ocpp16messages/clearchargingprofile"
+	"github.com/evcorehq/ocpp16messages/getcompositeschedule"
 	"github.com/evcorehq/ocpp16messages/remotestarttransaction"
 	"github.com/evcorehq/ocpp16messages/setchargingprofile"
 	types "github.com/evcorehq/ocpp16types"
@@ -47,9 +49,19 @@ func checkPayload[R Request](payload json.RawMessage) error {
 }
 
 // checkRequest returns an error that wraps [ErrInvalidRequest] when the request
-// has a charging profile that the Central System must not send.
+// has a charging profile that the Central System must not send, or names no
+// connector: "ID of the first connector MUST be 1", and "ConnectorId 0 is
+// reserved for addressing the entire Charge Point" (OCPP 1.6, section 3.8).
 func checkRequest(request any) error {
 	switch message := request.(type) {
+	case clearchargingprofile.Req:
+		if connector := message.ConnectorId(); connector != nil {
+			return checkConnector(*connector)
+		}
+
+		return nil
+	case getcompositeschedule.Req:
+		return checkConnector(message.ConnectorId())
 	case setchargingprofile.Req:
 		return checkProfileTarget(
 			message.ConnectorId(), message.CsChargingProfiles(),
@@ -67,6 +79,15 @@ func checkRequest(request any) error {
 	}
 }
 
+// checkConnector refuses a negative connectorId.
+func checkConnector(connector types.Integer) error {
+	if connector.Value() < chargePointConnector {
+		return invalid("connectorId must be 0 or more (OCPP 1.6, section 3.8)")
+	}
+
+	return nil
+}
+
 // checkProfileTarget checks the connector and the transaction of a charging
 // profile against its purpose (OCPP 1.6, sections 3.13.1 and 5.16).
 func checkProfileTarget(
@@ -80,10 +101,12 @@ func checkProfileTarget(
 	txProfile := purpose == types.ChargingProfilePurposeTypeTxProfile
 
 	switch {
+	case connector.Value() < chargePointConnector:
+		return checkConnector(connector)
 	case maxProfile && !whole:
 		return invalid("connectorId must be 0 for a ChargePointMaxProfile " +
 			"(OCPP 1.6, section 3.13.1)")
-	case txProfile && connector.Value() <= chargePointConnector:
+	case txProfile && whole:
 		return invalid("connectorId must be more than 0 for a TxProfile " +
 			"(OCPP 1.6, section 3.13.1)")
 	case txProfile && profile.TransactionId() == nil:
