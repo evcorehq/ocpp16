@@ -510,11 +510,13 @@ func TestDispatcher_Answered_invalid(t *testing.T) {
 	}
 }
 
-// failingSave is a store whose save number fails fails.
+// failingSave is a store whose save number fails fails. That save also calls
+// stop, when it is set, and no save works after the end of its context.
 type failingSave struct {
 	*memstore.Store
 
 	saves, fails int
+	stop         context.CancelFunc
 }
 
 func (s *failingSave) SaveChargePoint(
@@ -523,7 +525,11 @@ func (s *failingSave) SaveChargePoint(
 	saved ...events.Record,
 ) error {
 	s.saves++
-	if s.saves == s.fails {
+	if s.saves == s.fails && s.stop != nil {
+		s.stop()
+	}
+
+	if s.saves == s.fails || ctx.Err() != nil {
 		return errStore
 	}
 
@@ -622,4 +628,27 @@ func wantOnce(t *testing.T, dispatcher *dispatch.Dispatcher) {
 	if got != (takenTwice{first: true, second: false}) {
 		t.Errorf("taken %v, want once", got)
 	}
+}
+
+// The time of a Call can end while its handler runs. The trigger still opens
+// again.
+func TestDispatcher_HandleCall_triggerCanceled(t *testing.T) {
+	t.Parallel()
+
+	const handled = 2
+
+	saves, dispatcher := triggeredStatus(t)
+	saves.fails = saves.saves + handled
+
+	ctx, cancel := context.WithCancel(t.Context())
+	saves.stop = cancel
+
+	answer, err := dispatcher.HandleCall(ctx, chargePointId, stationCall(
+		t, ocpp16j.ActionStatusNotification, wholePoint,
+	))
+	if !errors.Is(err, errStore) {
+		t.Errorf("got %v, %v; want the fault of the store", answer, err)
+	}
+
+	wantOnce(t, dispatcher)
 }
