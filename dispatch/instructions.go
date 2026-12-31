@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"time"
 
 	"github.com/evcorehq/ocpp16/chargepoint"
 	"github.com/evcorehq/ocpp16j"
@@ -118,12 +119,30 @@ func (d *Dispatcher) run(
 		return payload, fault
 	}
 
-	err = d.saveChanged(ctx)(chargePoint, true)
+	err = d.reopen(ctx, chargePoint)
 	if err != nil {
 		return nil, err
 	}
 
 	return nil, fault
+}
+
+// reopenTimeout is how long the Dispatcher waits for the store to open an
+// instruction again.
+const reopenTimeout = 5 * time.Second
+
+// reopen saves the Charge Point with its instruction again. It does so also when
+// ctx is over, which can be why the handler failed.
+func (d *Dispatcher) reopen(
+	ctx context.Context,
+	chargePoint chargepoint.ChargePoint,
+) error {
+	ctx, cancel := context.WithTimeout(
+		context.WithoutCancel(ctx), reopenTimeout,
+	)
+	defer cancel()
+
+	return d.saveChanged(ctx)(chargePoint, true)
 }
 
 // messageOf returns what a CALL of the Charge Point is about. It leaves out a
