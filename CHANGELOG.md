@@ -45,6 +45,8 @@ with the section names of Conventional Changelog. The project follows
 - `govulncheck` runs in the Test job of a pull request. The Security workflow
   runs every Sunday only.
 - `scripts/release.sh` does not fuzz again: Full tests did it for the same files.
+- By default, `make test-fuzz` runs each target for a number of inputs, not for
+  a time. With a time, Go can fail when no input failed.
 
 ## [v0.4.0] - 2026-12-30
 
