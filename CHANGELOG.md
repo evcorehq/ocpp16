@@ -13,10 +13,10 @@ with the section names of Conventional Changelog. The project follows
 - `dispatch.Dispatcher.Answered` takes a trigger as accepted only when the
   answer is valid. An answer such as `{"STATUS":"Accepted"}`, or one with an
   unknown field, let a pending Charge Point send the message (section 4.2).
-- `dispatch.Dispatcher.HandleCall` answers the message of a trigger with
-  InternalError when the store cannot save the end of the trigger. Before, it
-  sent the CALLRESULT, and the Charge Point could send the message again
-  (section 4.2).
+- `dispatch.Dispatcher.HandleCall` saves the end of a trigger before it handles
+  the message. When the store cannot save it, the Charge Point gets
+  InternalError and can send the message again. Before, it got the CALLRESULT,
+  and could send the message of one trigger twice (section 4.2).
 
 ## [v0.5.0] - 2026-12-31
 

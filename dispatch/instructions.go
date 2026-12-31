@@ -89,27 +89,39 @@ func (d *Dispatcher) saveChanged(
 	}
 }
 
-// completed ends the instruction that the message of the Charge Point
-// completes. The handler has saved the Charge Point before, so it loads it
-// again.
-func (d *Dispatcher) completed(
+// run calls the handler of a Call. A Call that completes an instruction ends it
+// first: when the store cannot save that, nothing is handled, so the Charge
+// Point can send the message again without a second record of it. After the
+// handler, a fault of the store could let the Charge Point send the message of
+// one trigger twice (section 4.2). When the handler refuses the message or
+// fails, the instruction opens again.
+func (d *Dispatcher) run(
 	ctx context.Context,
-	before chargepoint.ChargePoint,
+	handle handler,
+	chargePoint chargepoint.ChargePoint,
 	call ocpp16j.Call,
-) error {
-	message := messageOf(call)
-
-	_, completes := before.Sent(message)
+) (json.RawMessage, error) {
+	ended, completes := chargePoint.Sent(messageOf(call))
 	if !completes {
-		return nil
+		return handle(ctx, d, chargePoint.Identity(), call.Payload())
 	}
 
-	chargePoint, err := d.chargePoint(ctx, before.Identity())
+	err := d.saveChanged(ctx)(ended, true)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
-	return d.saveChanged(ctx)(chargePoint.Sent(message))
+	payload, fault := handle(ctx, d, ended.Identity(), call.Payload())
+	if payload != nil {
+		return payload, fault
+	}
+
+	err = d.saveChanged(ctx)(chargePoint, true)
+	if err != nil {
+		return nil, err
+	}
+
+	return nil, fault
 }
 
 // messageOf returns what a CALL of the Charge Point is about. It leaves out a
