@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/evcorehq/ocpp16/outbound"
@@ -138,7 +139,7 @@ func TestNewCall_SecurityOperations(t *testing.T) {
 	tests := []callCase{
 		{
 			"section 5.1", callOf[certificatesigned.Req],
-			`{"certificateChain":"PEM"}`, "CertificateSigned",
+			`{"certificateChain":` + quotedPEM + "}", "CertificateSigned",
 		},
 		{
 			"section 5.5", callOf[extendedtriggermessage.Req],
@@ -164,13 +165,13 @@ func TestNewCall_SecurityOperations(t *testing.T) {
 		{
 			"section 5.11", callOf[installcertificate.Req],
 			`{"certificateType":"CentralSystemRootCertificate",` +
-				`"certificate":"PEM"}`, "InstallCertificate",
+				`"certificate":` + quotedPEM + "}", "InstallCertificate",
 		},
 		{
 			"section 5.21", callOf[signedupdatefirmware.Req],
 			`{"requestId":1,"firmware":{"location":"https://example.com",` +
 				`"retrieveDateTime":"2026-12-21T13:00:00Z",` +
-				`"signingCertificate":"PEM","signature":"AA=="}}`,
+				`"signingCertificate":` + quotedPEM + `,"signature":"AA=="}}`,
 			"SignedUpdateFirmware",
 		},
 	}
@@ -507,7 +508,7 @@ func chargingProfile(purpose, transaction string) string {
 func TestCheckCall_firmware(t *testing.T) {
 	t.Parallel()
 
-	const certificate, signature = "-----BEGIN CERTIFICATE-----", "c2ln"
+	const certificate, signature = certificatePEM, "c2ln"
 
 	err := checkFirmware(t, certificate, signature)
 	if err != nil {
@@ -515,8 +516,9 @@ func TestCheckCall_firmware(t *testing.T) {
 	}
 
 	for rule, err := range map[string]error{
-		"L01.FR.11": checkFirmware(t, "", signature),
-		"L01.FR.09": checkFirmware(t, certificate, ""),
+		"L01.FR.11":  checkFirmware(t, "", signature),
+		"L01.FR.09":  checkFirmware(t, certificate, ""),
+		"A00.FR.507": checkFirmware(t, "3082", signature),
 	} {
 		if !errors.Is(err, outbound.ErrInvalidRequest) {
 			t.Errorf("%s: got %v", rule, err)
@@ -524,8 +526,78 @@ func TestCheckCall_firmware(t *testing.T) {
 	}
 }
 
+const (
+	// certificatePEM is the smallest text that is a certificate in PEM format
+	// for the outbound package, which does not read its fields.
+	certificatePEM = "-----BEGIN CERTIFICATE-----\nMAA=\n" +
+		"-----END CERTIFICATE-----\n"
+	// quotedPEM is the same as a JSON string.
+	quotedPEM = `"-----BEGIN CERTIFICATE-----\nMAA=\n` +
+		`-----END CERTIFICATE-----\n"`
+)
+
+// "The certificates SHALL be stored and transmitted in the X.509 format encoded
+// in Privacy-Enhanced Mail (PEM) format" (Security Whitepaper, A00.FR.507).
+func TestCheckCall_certificate(t *testing.T) {
+	t.Parallel()
+
+	const key = "-----BEGIN PRIVATE KEY-----\nMAA=\n-----END PRIVATE KEY-----\n"
+
+	for name, test := range map[string]struct {
+		certificate string
+		want        error
+	}{
+		"one":               {certificatePEM, nil},
+		"two":               {certificatePEM + certificatePEM, nil},
+		"with a text first": {"subject=CN=A\n" + certificatePEM, nil},
+		"empty":             {"", outbound.ErrInvalidRequest},
+		"DER in hex":        {"3082", outbound.ErrInvalidRequest},
+		"a private key":     {key, outbound.ErrInvalidRequest},
+		"with a key":        {certificatePEM + key, outbound.ErrInvalidRequest},
+		"with a text last":  {certificatePEM + "x", outbound.ErrInvalidRequest},
+		"no ASN.1": {
+			strings.ReplaceAll(certificatePEM, "MAA=", "AAAA"),
+			outbound.ErrInvalidRequest,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			wantChecked(t, ocpp16j.ActionCertificateSigned, test.want,
+				fmt.Sprintf(`{"certificateChain":%q}`, test.certificate))
+			wantChecked(t, ocpp16j.ActionInstallCertificate, test.want,
+				fmt.Sprintf(`{"certificateType":`+
+					`"CentralSystemRootCertificate","certificate":%q}`,
+					test.certificate))
+		})
+	}
+}
+
+// wantChecked checks the error of CheckCall for a CALL.
+func wantChecked(
+	t *testing.T, action ocpp16j.Action, want error, payload string,
+) {
+	t.Helper()
+
+	err := checkText(t, action, payload)
+	if !errors.Is(err, want) {
+		t.Errorf("%s: got the error %v, want %v", action, err, want)
+	}
+}
+
 // checkFirmware checks a SignedUpdateFirmware.req with the two fields.
 func checkFirmware(t *testing.T, certificate, signature string) error {
+	t.Helper()
+
+	return checkText(t, ocpp16j.ActionSignedUpdateFirmware,
+		fmt.Sprintf(`{"requestId":1,"firmware":{`+
+			`"location":"https://example.com/fw",`+
+			`"retrieveDateTime":"2027-01-02T00:00:00Z",`+
+			`"signingCertificate":%q,"signature":%q}}`,
+			certificate, signature))
+}
+
+// checkText checks a CALL with the Action and the payload.
+func checkText(t *testing.T, action ocpp16j.Action, payload string) error {
 	t.Helper()
 
 	uniqueId, err := ocpp16j.NewUniqueId(messageId)
@@ -533,14 +605,7 @@ func checkFirmware(t *testing.T, certificate, signature string) error {
 		t.Fatal(err)
 	}
 
-	call, err := ocpp16j.NewCall(
-		uniqueId, ocpp16j.ActionSignedUpdateFirmware,
-		json.RawMessage(fmt.Sprintf(`{"requestId":1,"firmware":{`+
-			`"location":"https://example.com/fw",`+
-			`"retrieveDateTime":"2027-01-02T00:00:00Z",`+
-			`"signingCertificate":%q,"signature":%q}}`,
-			certificate, signature)),
-	)
+	call, err := ocpp16j.NewCall(uniqueId, action, json.RawMessage(payload))
 	if err != nil {
 		t.Fatal(err)
 	}

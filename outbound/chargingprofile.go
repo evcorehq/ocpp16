@@ -10,7 +10,6 @@ import (
 	"github.com/evcorehq/ocpp16messages/getcompositeschedule"
 	"github.com/evcorehq/ocpp16messages/remotestarttransaction"
 	"github.com/evcorehq/ocpp16messages/setchargingprofile"
-	"github.com/evcorehq/ocpp16messages/signedupdatefirmware"
 	types "github.com/evcorehq/ocpp16types"
 )
 
@@ -50,10 +49,10 @@ func checkPayload[R Request](payload json.RawMessage) error {
 }
 
 // checkRequest returns an error that wraps [ErrInvalidRequest] when the request
-// has a charging profile or a firmware that the Central System must not send.
-// It does the same for a negative connector: "ID of the first connector MUST be
-// 1", and "ConnectorId 0 is reserved for addressing the entire Charge Point"
-// (OCPP 1.6, section 3.8).
+// has a charging profile, a certificate or a firmware that the Central System
+// must not send. It does the same for a negative connector: "ID of the first
+// connector MUST be 1", and "ConnectorId 0 is reserved for addressing the
+// entire Charge Point" (OCPP 1.6, section 3.8).
 func checkRequest(request any) error {
 	switch message := request.(type) {
 	case clearchargingprofile.Req:
@@ -76,26 +75,8 @@ func checkRequest(request any) error {
 		}
 
 		return nil
-	case signedupdatefirmware.Req:
-		return checkFirmware(message.Firmware())
 	default:
-		return nil
-	}
-}
-
-// checkFirmware refuses a firmware that the Charge Point cannot verify. Both
-// fields are required, but their type allows an empty string. The Charge Point
-// verifies their content (Security Whitepaper, L01.FR.04), so this does not.
-func checkFirmware(firmware types.FirmwareType) error {
-	switch {
-	case firmware.SigningCertificate() == "":
-		return invalid("firmware.signingCertificate must not be empty " +
-			"(Security Whitepaper, L01.FR.11)")
-	case firmware.Signature() == "":
-		return invalid("firmware.signature must not be empty " +
-			"(Security Whitepaper, L01.FR.09)")
-	default:
-		return nil
+		return checkSecurityRequest(request)
 	}
 }
 
