@@ -641,7 +641,8 @@ func TestDecodeConf_SecurityOperations(t *testing.T) {
 		},
 		{
 			ocpp16j.ActionGetInstalledCertificateIds,
-			`{"status":"NotFound"}`, getinstalledcertificateids.Conf{},
+			`{"status":"NotFound"}`,
+			getinstalledcertificateids.Conf{},
 		},
 		{ocpp16j.ActionGetLog, accepted, getlog.Conf{}},
 		{
