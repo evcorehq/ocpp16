@@ -561,6 +561,9 @@ func TestCheckCall_certificate(t *testing.T) {
 			strings.ReplaceAll(key, "MAA=", "?") + certificatePEM,
 			outbound.ErrInvalidRequest,
 		},
+		"with an indented key first": {
+			"  " + key + certificatePEM, outbound.ErrInvalidRequest,
+		},
 		"with a text last": {certificatePEM + "x", outbound.ErrInvalidRequest},
 		"no ASN.1": {
 			strings.ReplaceAll(certificatePEM, "MAA=", "AAAA"),
@@ -575,6 +578,42 @@ func TestCheckCall_certificate(t *testing.T) {
 				fmt.Sprintf(`{"certificateType":`+
 					`"CentralSystemRootCertificate","certificate":%q}`,
 					test.certificate))
+		})
+	}
+}
+
+// "This contains a string containing a URI pointing to a location" (sections
+// 6.25 and 6.55), and the type of both fields is anyURI. The fields of the
+// Security Whitepaper hold a URI and a URL (sections 6.9 and 6.14).
+func TestCheckCall_location(t *testing.T) {
+	t.Parallel()
+
+	for location, want := range map[string]error{
+		"https://example.com/fw":        nil,
+		"FTP://user:p^ss@example.com/a": nil,
+		"s3+v4.a-b:bucket/fw":           nil,
+		"not a url at all":              outbound.ErrInvalidRequest,
+		"":                              outbound.ErrInvalidRequest,
+		"example.com/fw":                outbound.ErrInvalidRequest,
+		"://example.com/fw":             outbound.ErrInvalidRequest,
+		"192.0.2.1:21/fw":               outbound.ErrInvalidRequest,
+		"see this: example.com/fw":      outbound.ErrInvalidRequest,
+	} {
+		t.Run(location, func(t *testing.T) {
+			t.Parallel()
+			wantChecked(t, ocpp16j.ActionGetDiagnostics, want,
+				fmt.Sprintf(`{"location":%q}`, location))
+			wantChecked(t, ocpp16j.ActionUpdateFirmware, want,
+				fmt.Sprintf(`{"location":%q,`+
+					`"retrieveDate":"2027-01-02T00:00:00Z"}`, location))
+			wantChecked(t, ocpp16j.ActionGetLog, want,
+				fmt.Sprintf(`{"logType":"SecurityLog","requestId":1,`+
+					`"log":{"remoteLocation":%q}}`, location))
+			wantChecked(t, ocpp16j.ActionSignedUpdateFirmware, want,
+				fmt.Sprintf(`{"requestId":1,"firmware":{"location":%q,`+
+					`"retrieveDateTime":"2027-01-02T00:00:00Z",`+
+					`"signingCertificate":%q,"signature":"AA=="}}`,
+					location, certificatePEM))
 		})
 	}
 }
@@ -851,6 +890,7 @@ func FuzzCheckCall_certificate(f *testing.F) {
 	f.Add("subject=CN=A\n" + certificatePEM)
 	f.Add(key + certificatePEM)
 	f.Add(certificatePEM + key)
+	f.Add("  " + key + certificatePEM)
 	f.Add("not PEM")
 
 	f.Fuzz(func(t *testing.T, text string) {
@@ -862,8 +902,21 @@ func FuzzCheckCall_certificate(f *testing.F) {
 		}
 
 		err = checkText(t, ocpp16j.ActionCertificateSigned, string(payload))
-		if err == nil && strings.Contains("\n"+text, "\n-----BEGIN PRIV") {
+		if err == nil && hasKey(text) {
 			t.Errorf("a private key passes: %q", text)
 		}
 	})
+}
+
+// hasKey reports whether a line of text begins a private key in PEM format.
+func hasKey(text string) bool {
+	for line := range strings.Lines(text) {
+		if strings.HasPrefix(
+			strings.TrimSpace(line), "-----BEGIN PRIVATE KEY",
+		) {
+			return true
+		}
+	}
+
+	return false
 }

@@ -21,10 +21,18 @@ with the section names of Conventional Changelog. The project follows
 
 ### Bug Fixes
 
+- `outbound.NewCall` and `outbound.CheckCall` refuse a location that does not
+  begin with the scheme of a URI in GetDiagnostics.req, UpdateFirmware.req,
+  GetLog.req and SignedUpdateFirmware.req (sections 6.25 and 6.55; Security
+  Whitepaper, sections 6.9 and 6.14).
+  ([#73](https://github.com/evcorehq/ocpp16/issues/73))
 - `outbound.NewCall` and `outbound.CheckCall` refuse a certificate that is not
   PEM encoded in CertificateSigned.req, InstallCertificate.req and
-  SignedUpdateFirmware.req (Security Whitepaper, A00.FR.507).
-  ([#71](https://github.com/evcorehq/ocpp16/issues/71))
+  SignedUpdateFirmware.req (Security Whitepaper, A00.FR.507). It also refuses a
+  PEM block that is no certificate, such as a private key, also when its lines
+  are indented.
+  ([#71](https://github.com/evcorehq/ocpp16/issues/71),
+  [#74](https://github.com/evcorehq/ocpp16/issues/74))
 - A Charge Point that sends its StartTransaction.req again, because it did not
   get the StartTransaction.conf, gets the same answer (section 3.7.1). Before,
   a second transaction started, and the first one stayed open.
