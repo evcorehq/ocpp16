@@ -160,7 +160,7 @@ func heartbeat() chargepoint.Message {
 func told(once bool) chargepoint.Instruction {
 	return chargepoint.Instruction{
 		MessageId: callId, Message: heartbeat(),
-		Once: once, Accepted: false,
+		Once: once, Accepted: false, Done: nil,
 	}
 }
 
@@ -264,7 +264,7 @@ func TestChargePoint_MaySend_connector(t *testing.T) {
 	} {
 		instructed, _ := pending.Trigger(chargepoint.Instruction{
 			MessageId: callId, Message: status(test.asked),
-			Once: true, Accepted: false,
+			Once: true, Accepted: false, Done: nil,
 		}).Accept(callId)
 
 		if got := instructed.MaySend(status(test.sent)); got != test.want {

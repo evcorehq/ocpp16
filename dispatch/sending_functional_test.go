@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -215,7 +216,7 @@ func TestDispatcher_HandleCall_triggered(t *testing.T) {
 		},
 		"every connector": {
 			trigger, `"StatusNotification"`,
-			ocpp16j.ActionStatusNotification, statusPayload, always,
+			ocpp16j.ActionStatusNotification, statusPayload, once,
 		},
 		// A Charge Point may repeat it (Security Whitepaper, A02.FR.17).
 		"certificate": {
@@ -241,6 +242,113 @@ func TestDispatcher_HandleCall_triggered(t *testing.T) {
 				t.Errorf("taken %v, want %v", got, test.taken)
 			}
 		})
+	}
+}
+
+// The Central System asked before the boot, and the Charge Point answers after
+// it. Every connector may send one message (section 5.17). Do not end an
+// accepted trigger when the status becomes Pending.
+func TestDispatcher_trigger_notAnsweredBeforeBoot(t *testing.T) {
+	t.Parallel()
+
+	chargePoints, dispatcher := metered(t, types.RegistrationStatusAccepted)
+	boot(t, chargePoints, types.RegistrationStatusPending)
+
+	for _, connector := range []int{wholeStation, firstConnector, secondOne} {
+		expectMeter(t, dispatcher, connector,
+			takenTwice{first: true, second: false})
+	}
+}
+
+// The message of one connector does not end the trigger of the other ones,
+// before the first boot and while the status is Pending.
+func TestDispatcher_trigger_oneConnectorBeforeBoot(t *testing.T) {
+	t.Parallel()
+
+	for _, before := range []types.RegistrationStatus{
+		"", types.RegistrationStatusPending,
+	} {
+		chargePoints, dispatcher := metered(t, before)
+		sendMeter(t, dispatcher, firstConnector)
+		boot(t, chargePoints, types.RegistrationStatusPending)
+
+		expectMeter(t, dispatcher, firstConnector,
+			takenTwice{first: false, second: false})
+		expectMeter(t, dispatcher, secondOne,
+			takenTwice{first: true, second: false})
+	}
+}
+
+// An accepted Charge Point needs no trigger to send, so its message ends the
+// trigger. Nobody asked for a message after the boot.
+func TestDispatcher_trigger_answeredBeforeBoot(t *testing.T) {
+	t.Parallel()
+
+	chargePoints, dispatcher := metered(t, types.RegistrationStatusAccepted)
+	sendMeter(t, dispatcher, firstConnector)
+	boot(t, chargePoints, types.RegistrationStatusPending)
+
+	for _, connector := range []int{firstConnector, secondOne} {
+		expectMeter(t, dispatcher, connector,
+			takenTwice{first: false, second: false})
+	}
+}
+
+// The connectors that send MeterValues. Number 0 is the main meter.
+const (
+	wholeStation = iota
+	firstConnector
+	secondOne
+)
+
+// metered returns a Charge Point with the status that accepted a trigger for
+// the MeterValues of every connector. An empty status is before the first boot.
+func metered(t *testing.T, status types.RegistrationStatus) (
+	*memstore.Store, *dispatch.Dispatcher,
+) {
+	t.Helper()
+
+	chargePoints := memstore.New()
+	if status != "" {
+		boot(t, chargePoints, status)
+	}
+
+	dispatcher := newDispatcher(chargePoints, nil)
+	ask(t, dispatcher, ocpp16j.ActionTriggerMessage, `"MeterValues"`)
+	answered(t, dispatcher, ocpp16j.ActionTriggerMessage, willSend)
+
+	return chargePoints, dispatcher
+}
+
+// meterOf returns a MeterValues.req of the connector.
+func meterOf(connector int) string {
+	return fmt.Sprintf(`{"connectorId":%d,"meterValue":[{"timestamp":`+
+		`"2026-12-25T10:00:00Z","sampledValue":[{"value":"1"}]}]}`, connector)
+}
+
+// sendMeter sends the MeterValues.req of the connector, which must be taken.
+func sendMeter(
+	t *testing.T, dispatcher *dispatch.Dispatcher, connector int,
+) {
+	t.Helper()
+
+	if !takes(t, dispatcher, ocpp16j.ActionMeterValues, meterOf(connector)) {
+		t.Fatalf("connector %d: refused before the boot", connector)
+	}
+}
+
+// expectMeter sends the MeterValues.req of the connector twice.
+func expectMeter(
+	t *testing.T, dispatcher *dispatch.Dispatcher, connector int,
+	want takenTwice,
+) {
+	t.Helper()
+
+	got := takesTwice(
+		t, dispatcher, ocpp16j.ActionMeterValues, meterOf(connector),
+	)
+	if got != want {
+		t.Errorf("connector %d: taken %v, want %v", connector, got, want)
 	}
 }
 

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/evcorehq/ocpp16/outbound"
@@ -499,6 +500,54 @@ func chargingProfile(purpose, transaction string) string {
 		`"chargingProfileKind":"Relative","chargingSchedule":` +
 		`{"chargingRateUnit":"A","chargingSchedulePeriod":` +
 		`[{"startPeriod":0,"limit":16.5}]}}`
+}
+
+// The Charge Point verifies the firmware with both fields: "the Central System
+// SHALL include the Firmware Signing certificate" (Security Whitepaper,
+// L01.FR.11), and "Firmware updates SHALL be digitally protected" (L01.FR.09).
+func TestCheckCall_firmware(t *testing.T) {
+	t.Parallel()
+
+	const certificate, signature = "-----BEGIN CERTIFICATE-----", "c2ln"
+
+	err := checkFirmware(t, certificate, signature)
+	if err != nil {
+		t.Errorf("a signed firmware: %v", err)
+	}
+
+	for rule, err := range map[string]error{
+		"L01.FR.11": checkFirmware(t, "", signature),
+		"L01.FR.09": checkFirmware(t, certificate, ""),
+	} {
+		if !errors.Is(err, outbound.ErrInvalidRequest) ||
+			!strings.Contains(err.Error(), rule) {
+			t.Errorf("got %v, want %s", err, rule)
+		}
+	}
+}
+
+// checkFirmware checks a SignedUpdateFirmware.req with the two fields.
+func checkFirmware(t *testing.T, certificate, signature string) error {
+	t.Helper()
+
+	uniqueId, err := ocpp16j.NewUniqueId(messageId)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	call, err := ocpp16j.NewCall(
+		uniqueId, ocpp16j.ActionSignedUpdateFirmware,
+		json.RawMessage(fmt.Sprintf(`{"requestId":1,"firmware":{`+
+			`"location":"https://example.com/fw",`+
+			`"retrieveDateTime":"2027-01-02T00:00:00Z",`+
+			`"signingCertificate":%q,"signature":%q}}`,
+			certificate, signature)),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return outbound.CheckCall(call) //nolint:wrapcheck // The test reads it.
 }
 
 // The CALLRESULT carries no Action (OCPP-J 1.6, section 4.2.2), so the
