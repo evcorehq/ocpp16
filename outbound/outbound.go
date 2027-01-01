@@ -83,7 +83,8 @@ type Request interface {
 //
 // It returns an error that wraps [ErrInvalidRequest] for a charging profile on
 // the wrong connector, or with the wrong transactionId (OCPP 1.6, sections
-// 3.13.1 and 5.16).
+// 3.13.1 and 5.16), and for a SignedUpdateFirmware.req without a signing
+// certificate or a signature (Security Whitepaper, L01.FR.09 and L01.FR.11).
 func NewCall[R Request](
 	uniqueId ocpp16j.UniqueId,
 	request R,

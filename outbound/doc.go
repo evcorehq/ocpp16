@@ -26,7 +26,8 @@
 // caller picks the UniqueId: it must differ from every UniqueId it used
 // before for a CALL on the same connection (OCPP-J 1.6, section 4.1.4).
 // NewCall also refuses a charging profile that the Central System must not
-// send, with [ErrInvalidRequest] (OCPP 1.6, sections 3.13.1 and 5.16).
+// send, with [ErrInvalidRequest] (OCPP 1.6, sections 3.13.1 and 5.16), and a
+// SignedUpdateFirmware.req without a signing certificate or a signature.
 //
 // The CALLRESULT that answers the Call does not carry the Action (OCPP-J
 // 1.6, section 4.2.2). The caller remembers the Action of each pending
