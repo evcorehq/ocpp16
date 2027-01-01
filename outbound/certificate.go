@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/evcorehq/ocpp16messages/certificatesigned"
+	"github.com/evcorehq/ocpp16messages/getlog"
 	"github.com/evcorehq/ocpp16messages/installcertificate"
 	"github.com/evcorehq/ocpp16messages/signedupdatefirmware"
 	types "github.com/evcorehq/ocpp16types"
@@ -15,8 +16,8 @@ import (
 const (
 	// certificateBlock is the type of a PEM block with a certificate.
 	certificateBlock = "CERTIFICATE"
-	// blockStart is a new line, and then the start of a PEM block.
-	blockStart = "\n-----BEGIN "
+	// blockStart is the start of the first line of a PEM block.
+	blockStart = "-----BEGIN "
 	// noBytes is the length of an empty rest.
 	noBytes = 0
 )
@@ -27,21 +28,28 @@ func checkSecurityRequest(request any) error {
 	switch message := request.(type) {
 	case certificatesigned.Req:
 		return checkCertificate("certificateChain", message.CertificateChain())
+	case getlog.Req:
+		return checkLocation("log.remoteLocation",
+			message.Log().RemoteLocation(),
+			"Security Whitepaper, section 6.14")
 	case installcertificate.Req:
 		return checkCertificate("certificate", message.Certificate())
 	case signedupdatefirmware.Req:
 		return checkFirmware(message.Firmware())
 	default:
-		return nil
+		return checkFileRequest(request)
 	}
 }
 
-// checkFirmware refuses a firmware that the Charge Point cannot verify. Both
-// fields are required, but their type allows an empty string. The Charge Point
-// verifies their content (Security Whitepaper, L01.FR.04), so this checks only
-// that the certificate is PEM encoded.
+// checkFirmware refuses a firmware that the Charge Point cannot get or verify.
+// The certificate and the signature are required, but their type allows an
+// empty string. The Charge Point verifies their content (Security Whitepaper,
+// L01.FR.04), so this checks only that the certificate is PEM encoded.
 func checkFirmware(firmware types.FirmwareType) error {
 	switch {
+	case !isURI(firmware.Location()):
+		return checkLocation("firmware.location", firmware.Location(),
+			"Security Whitepaper, section 6.9")
 	case firmware.SigningCertificate() == "":
 		return invalid("firmware.signingCertificate must not be empty " +
 			"(Security Whitepaper, L01.FR.11)")
@@ -70,16 +78,16 @@ func checkCertificate(field, text string) error {
 // other block. It reads no field of a certificate, because Go does not know
 // each curve that the spec allows. The Charge Point verifies them.
 func isPEM(text string) bool {
-	// pem.Decode skips a block that it cannot read, so each start of a line
-	// that begins a block must give one.
-	starts := strings.Count("\n"+text, blockStart)
-	if starts == noBytes {
+	// pem.Decode skips a block that it cannot read, so each line that begins
+	// a block must give one.
+	blocks := starts(text)
+	if blocks == noBytes {
 		return false
 	}
 
 	rest := []byte(text)
 
-	for range starts {
+	for range blocks {
 		var block *pem.Block
 
 		block, rest = pem.Decode(rest)
@@ -90,6 +98,20 @@ func isPEM(text string) bool {
 	}
 
 	return len(bytes.TrimSpace(rest)) == noBytes
+}
+
+// starts returns how many lines of text begin a PEM block. It counts an
+// indented line too, which pem.Decode does not read.
+func starts(text string) int {
+	total := noBytes
+
+	for line := range strings.Lines(text) {
+		if strings.HasPrefix(strings.TrimSpace(line), blockStart) {
+			total++
+		}
+	}
+
+	return total
 }
 
 // isSequence reports whether der is one ASN.1 sequence, as a certificate is.
