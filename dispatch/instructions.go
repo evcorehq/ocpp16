@@ -41,15 +41,17 @@ func (d *Dispatcher) Answered(
 		return err
 	}
 
+	end := chargePoint.Refuse
 	if isAccepted(answer) {
-		return d.saveChanged(ctx)(
-			chargePoint.Accept(answer.UniqueId().String()),
-		)
+		end = chargePoint.Accept
 	}
 
-	return d.saveChanged(ctx)(
-		chargePoint.Refuse(answer.UniqueId().String()),
-	)
+	answered, changed := end(answer.UniqueId().String())
+	if !changed {
+		return nil
+	}
+
+	return d.saveChargePoint(ctx, answered)
 }
 
 // Discard ends the instruction of a CALL that never went out. No answer can
@@ -69,25 +71,12 @@ func (d *Dispatcher) Discard(
 		return err
 	}
 
-	return d.saveChanged(ctx)(chargePoint.Refuse(messageId))
-}
-
-// saveChanged returns the function that saves a Charge Point that changed.
-func (d *Dispatcher) saveChanged(
-	ctx context.Context,
-) func(chargepoint.ChargePoint, bool) error {
-	return func(chargePoint chargepoint.ChargePoint, changed bool) error {
-		if !changed {
-			return nil
-		}
-
-		err := d.store.SaveChargePoint(ctx, chargePoint)
-		if err != nil {
-			return fmt.Errorf("dispatch: save: %w", err)
-		}
-
+	refused, changed := chargePoint.Refuse(messageId)
+	if !changed {
 		return nil
 	}
+
+	return d.saveChargePoint(ctx, refused)
 }
 
 // run calls the handler of a Call. A Call that completes an instruction ends it
@@ -109,7 +98,7 @@ func (d *Dispatcher) run(
 		return handle(ctx, d, chargePoint.Identity(), call.Payload())
 	}
 
-	err := d.saveChanged(ctx)(ended, true)
+	err := d.saveChargePoint(ctx, ended)
 	if err != nil {
 		return nil, err
 	}
@@ -142,7 +131,7 @@ func (d *Dispatcher) reopen(
 	)
 	defer cancel()
 
-	return d.saveChanged(ctx)(chargePoint, true)
+	return d.saveChargePoint(ctx, chargePoint)
 }
 
 // messageOf returns what a CALL of the Charge Point is about. It leaves out a
@@ -210,7 +199,6 @@ func askedFor(call ocpp16j.Call) (chargepoint.Instruction, error) {
 		instruction.Message = about(
 			ocpp16j.Action(request.RequestedMessage()), request.ConnectorId(),
 		)
-		instruction.Once = isOnce(instruction.Message)
 	case ocpp16j.ActionExtendedTriggerMessage:
 		request, err := ocpp16j.DecodePayload[extendedtriggermessage.Req](
 			call.Payload(),
@@ -225,9 +213,11 @@ func askedFor(call ocpp16j.Call) (chargepoint.Instruction, error) {
 			askedForExtended(request.RequestedMessage()),
 			request.ConnectorId(),
 		)
-		instruction.Once = isOnce(instruction.Message)
 	default:
+		return instruction, nil
 	}
+
+	instruction.Once = isOnce(instruction.Message)
 
 	return instruction, nil
 }

@@ -228,14 +228,20 @@ CI runs the same commands. Run `make check` before pushing.
   sequence, which a test cannot reach from outside).
   `dispatch/dispatch_test.go`: the CallError of an unknown or unsupported
   Action and of each kind of Payload fault (OCPP-J 1.6, Table 7), and the
-  Calls that need neither store nor Decider.
+  Calls that need neither store nor Decider. `outbound/outbound_test.go`: the
+  Calls of the Central System, the rules that refuse one, and the type of each
+  confirmation.
 - Functional tests:
   - `memstore/memstore_functional_test.go`: the in-memory store, with a
     test event type as the double of a domain event.
   - `dispatch/dispatch_functional_test.go`: each handler on `memstore`,
     with a hand-written Decider that answers like the spec examples, fails
     or never answers (the fallback of ADR 0017), and a store that cannot
-    save.
+    save. The other functional files of `dispatch` cover the security messages,
+    the deadline of the Decider, the time of receipt, and the CALLs that the
+    registration status does not allow.
+  - `credentials/credentials_functional_test.go`: the changes of the password
+    and of the security profile, on a hand-written store.
 - Packages without statements to cover (`decider`, `events`, `store`) have
   no tests: they hold interfaces or only a package comment.
 - Obligations registry: empty. This module has no database code.

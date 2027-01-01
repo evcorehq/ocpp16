@@ -437,11 +437,6 @@ func isSameStart(one, other starttransaction.Req) bool {
 
 // handleStatusNotification records a StatusNotification.req (OCPP 1.6,
 // section 4.9). The answer has no fields (section 6.48).
-//
-// The time of receipt is the Dispatcher's clock. A frame that the gateway
-// held while the core was away arrives later than the Charge Point sent it,
-// which moves the time of a report without timestamp (section 6.47). Known
-// gap until the gateway contract carries the time it received the frame.
 func handleStatusNotification(
 	ctx context.Context,
 	dispatcher *Dispatcher,
@@ -570,12 +565,7 @@ func (d *Dispatcher) stopTransaction(
 		return fmt.Errorf("dispatch: StopTransaction: %w", err)
 	}
 
-	err = d.saveTransaction(ctx, stopped, event)
-	if err != nil {
-		return err
-	}
-
-	return nil
+	return d.saveTransaction(ctx, stopped, event)
 }
 
 // recordReport saves an event that changes no state of the Charge Point.

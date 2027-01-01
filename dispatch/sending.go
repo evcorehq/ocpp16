@@ -7,7 +7,6 @@ import (
 
 	"github.com/evcorehq/ocpp16/chargepoint"
 	"github.com/evcorehq/ocpp16j"
-	"github.com/evcorehq/ocpp16messages/triggermessage"
 	types "github.com/evcorehq/ocpp16types"
 )
 
@@ -62,57 +61,51 @@ func (d *Dispatcher) Sending(
 		return fmt.Errorf("%w: %s", ErrNotAccepted, call.Action())
 	}
 
-	if status == types.RegistrationStatusAccepted {
-		err = checkTrigger(call)
-		if err != nil {
-			return err
-		}
-	}
-
-	return d.trigger(ctx, chargePoint, call)
-}
-
-// trigger notes the message that call asks the Charge Point for. An
-// unanswered instruction of an earlier CALL with the same message ID is over,
-// also when call asks for no message.
-func (d *Dispatcher) trigger(
-	ctx context.Context,
-	chargePoint chargepoint.ChargePoint,
-	call ocpp16j.Call,
-) error {
 	instruction, err := askedFor(call)
 	if err != nil {
 		return err
 	}
 
-	chargePoint, changed := chargePoint.Refuse(call.UniqueId().String())
+	if status == types.RegistrationStatusAccepted &&
+		triggersBoot(call.Action(), instruction) {
+		return ErrBootTriggered
+	}
+
+	return d.trigger(ctx, chargePoint, instruction)
+}
+
+// trigger notes the message that a CALL asks the Charge Point for. An
+// unanswered instruction of an earlier CALL with the same message ID is over,
+// also when the CALL asks for no message.
+func (d *Dispatcher) trigger(
+	ctx context.Context,
+	chargePoint chargepoint.ChargePoint,
+	instruction chargepoint.Instruction,
+) error {
+	chargePoint, changed := chargePoint.Refuse(instruction.MessageId)
 	if instruction.Action != "" {
 		chargePoint, changed = chargePoint.Trigger(instruction), true
 	}
 
-	return d.saveChanged(ctx)(chargePoint, changed)
-}
-
-// checkTrigger refuses a TriggerMessage.req for a BootNotification.req: "Once a
-// CSMS has sent a BootNotification.conf message with status registrationStatus
-// = Accepted to the Charge Point, then CSMS SHALL not send a TriggerMessage to
-// request for a new BootNotification until the Charge Point sends a
-// BootNotification.req message" (errata v4.0, item 3.40).
-func checkTrigger(call ocpp16j.Call) error {
-	if call.Action() != ocpp16j.ActionTriggerMessage {
+	if !changed {
 		return nil
 	}
 
-	request, err := ocpp16j.DecodePayload[triggermessage.Req](call.Payload())
-	if err != nil {
-		return fmt.Errorf("dispatch: TriggerMessage.req: %w", err)
-	}
+	return d.saveChargePoint(ctx, chargePoint)
+}
 
-	if request.RequestedMessage() == types.MessageTriggerBootNotification {
-		return ErrBootTriggered
-	}
-
-	return nil
+// triggersBoot reports whether a CALL is a TriggerMessage.req for a
+// BootNotification.req: "Once a CSMS has sent a BootNotification.conf message
+// with status registrationStatus = Accepted to the Charge Point, then CSMS
+// SHALL not send a TriggerMessage to request for a new BootNotification until
+// the Charge Point sends a BootNotification.req message" (errata v4.0, item
+// 3.40).
+func triggersBoot(
+	action ocpp16j.Action,
+	instruction chargepoint.Instruction,
+) bool {
+	return action == ocpp16j.ActionTriggerMessage &&
+		instruction.Action == ocpp16j.ActionBootNotification
 }
 
 // mayReceive reports whether the Central System may send a CALL with the Action

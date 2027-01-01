@@ -32,6 +32,8 @@ with the section names of Conventional Changelog. The project follows
 
 ### Documentation
 
+- The package list of the module names `credentials`.
+  ([#61](https://github.com/evcorehq/ocpp16/pull/61))
 - The testing guide names PostgreSQL 16, the oldest version that EVCore supports,
   in place of 19.
 

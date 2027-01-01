@@ -436,19 +436,6 @@ func TestCheckCall(t *testing.T) {
 	}
 }
 
-// "TxProfile SHALL only be set at Charge Point ConnectorId >0" (section
-// 3.13.1).
-func TestNewCall_TxProfileOnNegativeConnector(t *testing.T) {
-	t.Parallel()
-
-	err := newCallError[setchargingprofile.Req](
-		t, profileOn("-1", "TxProfile", `"transactionId":42,`),
-	)
-	if !errors.Is(err, outbound.ErrInvalidRequest) {
-		t.Errorf("got %v, want %v", err, outbound.ErrInvalidRequest)
-	}
-}
-
 // "ID of the first connector MUST be 1", and "ConnectorId 0 is reserved for
 // addressing the entire Charge Point" (section 3.8). No connector is under 0.
 func TestCheckCall_negativeConnector(t *testing.T) {
@@ -459,21 +446,35 @@ func TestCheckCall_negativeConnector(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for action, payload := range map[ocpp16j.Action]string{
-		ocpp16j.ActionSetChargingProfile: profileOn(
-			"-1", "TxDefaultProfile", "",
-		),
-		ocpp16j.ActionGetCompositeSchedule: `{"connectorId":-1,"duration":60}`,
-		ocpp16j.ActionClearChargingProfile: `{"connectorId":-1}`,
+	for _, test := range []struct {
+		action  ocpp16j.Action
+		payload string
+	}{
+		{
+			ocpp16j.ActionSetChargingProfile,
+			profileOn("-1", "TxDefaultProfile", ""),
+		},
+		{
+			// No connector is negative, whatever the purpose (section 3.8).
+			ocpp16j.ActionSetChargingProfile,
+			profileOn("-1", "TxProfile", `"transactionId":42,`),
+		},
+		{
+			ocpp16j.ActionGetCompositeSchedule,
+			`{"connectorId":-1,"duration":60}`,
+		},
+		{ocpp16j.ActionClearChargingProfile, `{"connectorId":-1}`},
 	} {
-		call, err := ocpp16j.NewCall(uniqueId, action, json.RawMessage(payload))
+		call, err := ocpp16j.NewCall(
+			uniqueId, test.action, json.RawMessage(test.payload),
+		)
 		if err != nil {
 			t.Fatal(err)
 		}
 
 		err = outbound.CheckCall(call)
 		if !errors.Is(err, outbound.ErrInvalidRequest) {
-			t.Errorf("%s: got %v, want %v", action, err,
+			t.Errorf("%s: got %v, want %v", test.payload, err,
 				outbound.ErrInvalidRequest)
 		}
 	}
@@ -592,6 +593,66 @@ func TestDecodeConf_OtherProfiles(t *testing.T) {
 		},
 		{ocpp16j.ActionTriggerMessage, rejected, triggermessage.Conf{}},
 		{ocpp16j.ActionUpdateFirmware, noFields, updatefirmware.Conf{}},
+		{
+			ocpp16j.ActionSetChargingProfile, `{"status":"NotSupported"}`,
+			setchargingprofile.Conf{},
+		},
+		{
+			ocpp16j.ActionClearChargingProfile, `{"status":"Unknown"}`,
+			clearchargingprofile.Conf{},
+		},
+		{
+			ocpp16j.ActionGetCompositeSchedule, rejected,
+			getcompositeschedule.Conf{},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.action.String(), func(t *testing.T) {
+			t.Parallel()
+
+			checkConf(t, test.action, test.payload, test.want)
+		})
+	}
+}
+
+// The operations of the Security Whitepaper have their .conf too.
+func TestDecodeConf_SecurityOperations(t *testing.T) {
+	t.Parallel()
+
+	const accepted = `{"status":"Accepted"}`
+
+	tests := []struct {
+		action  ocpp16j.Action
+		payload string
+		want    any
+	}{
+		{
+			ocpp16j.ActionCertificateSigned, accepted,
+			certificatesigned.Conf{},
+		},
+		{
+			ocpp16j.ActionDeleteCertificate, accepted,
+			deletecertificate.Conf{},
+		},
+		{
+			ocpp16j.ActionExtendedTriggerMessage, accepted,
+			extendedtriggermessage.Conf{},
+		},
+		{
+			ocpp16j.ActionGetInstalledCertificateIds,
+			`{"status":"NotFound"}`,
+			getinstalledcertificateids.Conf{},
+		},
+		{ocpp16j.ActionGetLog, accepted, getlog.Conf{}},
+		{
+			ocpp16j.ActionInstallCertificate, accepted,
+			installcertificate.Conf{},
+		},
+		{
+			ocpp16j.ActionSignedUpdateFirmware, accepted,
+			signedupdatefirmware.Conf{},
+		},
 	}
 
 	for _, test := range tests {
