@@ -648,15 +648,44 @@ func stopWith(t *testing.T, csms *fakeDecider) error {
 		t.Fatal(err)
 	}
 
+	withData := strings.Replace(stopPayload, `"transactionId":1`,
+		`"transactionId":1,"transactionData":[{"timestamp":`+
+			`"2026-12-21T12:30:00Z","sampledValue":[{"value":"2000"}]}]`, once)
+
 	answer, err := handle(t, newDispatcher(store, csms),
-		ocpp16j.ActionStopTransaction, stopPayload)
+		ocpp16j.ActionStopTransaction, withData)
 	if answer != emptyConf {
 		t.Errorf(mismatch, answer, emptyConf)
 	}
 
 	checkEvents(t, store, transactionStarted, transactionStopped)
 
+	request, stopped := onlyTransaction(t, store).StopRequest()
+	if !stopped || len(request.TransactionData()) != once {
+		t.Errorf("stopped %t with %d meter values, want one",
+			stopped, len(request.TransactionData()))
+	}
+
 	return err
+}
+
+// once is the number of one thing.
+const once = 1
+
+// onlyTransaction returns the one transaction that the store has.
+func onlyTransaction(
+	t *testing.T, store *memstore.Store,
+) transaction.Transaction {
+	t.Helper()
+
+	const first, enough = 0, 2
+
+	found, err := store.Transactions(t.Context(), chargePointId, nil, enough)
+	if err != nil || len(found) != once {
+		t.Fatalf("%d transactions, error %v, want one", len(found), err)
+	}
+
+	return found[first]
 }
 
 // A StopTransaction.req without idTag gets a conf without idTagInfo, and the

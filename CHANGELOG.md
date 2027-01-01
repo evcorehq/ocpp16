@@ -47,9 +47,9 @@ with the section names of Conventional Changelog. The project follows
   clock back kept an old status until the clock caught up.
   ([#60](https://github.com/evcorehq/ocpp16/pull/60))
 - A trigger for every connector lets each of them send one message (section
-  5.17), also when the Charge Point boots into Pending in between. Before, the
-  second connector was refused after the boot, and a pending Charge Point could
-  send the message of one connector without end.
+  5.17), also when a Charge Point that was not accepted yet boots into Pending
+  in between. Before, the second connector was refused after the boot, and a
+  pending Charge Point could send the message of one connector without end.
   ([#67](https://github.com/evcorehq/ocpp16/pull/67))
 - SignedUpdateFirmware.req does not go out without a signing certificate
   (Security Whitepaper, L01.FR.11) or without a signature (L01.FR.09).

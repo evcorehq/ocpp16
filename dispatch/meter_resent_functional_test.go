@@ -18,8 +18,8 @@ func TestHandleCall_MeterValuesResent(t *testing.T) {
 	t.Parallel()
 
 	const (
-		once, twice = 1, 2
-		recorded    = "TransactionMeterValuesRecorded"
+		twice    = 2
+		recorded = "TransactionMeterValuesRecorded"
 	)
 
 	for name, test := range map[string]struct {
@@ -36,8 +36,8 @@ func TestHandleCall_MeterValuesResent(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			kept := memstore.New()
-			dispatcher := newDispatcher(kept, answering())
+			store := memstore.New()
+			dispatcher := newDispatcher(store, answering())
 
 			_, err := handle(t, dispatcher, ocpp16j.ActionStartTransaction,
 				startPayload)
@@ -50,11 +50,23 @@ func TestHandleCall_MeterValuesResent(t *testing.T) {
 			mustHandle(t, dispatcher, ocpp16j.ActionMeterValues, test.next,
 				emptyConf)
 
-			checkEvents(t, kept, append(
+			checkEvents(t, store, append(
 				[]string{transactionStarted},
 				slices.Repeat([]string{recorded}, test.want)...,
 			)...)
+
+			checkMeterValues(t, store, test.want)
 		})
+	}
+}
+
+// checkMeterValues checks how many meter values the one transaction has.
+func checkMeterValues(t *testing.T, store *memstore.Store, want int) {
+	t.Helper()
+
+	kept := onlyTransaction(t, store).MeterValues()
+	if len(kept) != want {
+		t.Errorf("%d meter values, want %d", len(kept), want)
 	}
 }
 
