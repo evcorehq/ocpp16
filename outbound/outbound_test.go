@@ -455,7 +455,7 @@ func TestCheckCall_negativeConnector(t *testing.T) {
 			profileOn("-1", "TxDefaultProfile", ""),
 		},
 		{
-			// A TxProfile needs a connector above 0 (section 3.13.1).
+			// A connector is never negative, whatever the purpose (section 3.8).
 			ocpp16j.ActionSetChargingProfile,
 			profileOn("-1", "TxProfile", `"transactionId":42,`),
 		},
