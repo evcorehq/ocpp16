@@ -28,7 +28,7 @@ func TestHandleCall_MeterValuesResent(t *testing.T) {
 	}{
 		"again":         {next: meterPayload, want: once},
 		"another value": {next: replaced("1234.5", "1235"), want: twice},
-		"another time":  {next: replaced("12:10:00Z", "12:11:00Z"), want: twice},
+		"another time":  {next: replaced("12:10:00", "12:11:00"), want: twice},
 		"another unit": {
 			next: replaced(`"1234.5"`, `"1234.5","unit":"kWh"`), want: twice,
 		},
