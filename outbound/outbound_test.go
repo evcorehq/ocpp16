@@ -554,6 +554,9 @@ func TestCheckCall_certificate(t *testing.T) {
 		"DER in hex":        {"3082", outbound.ErrInvalidRequest},
 		"a private key":     {key, outbound.ErrInvalidRequest},
 		"with a key":        {certificatePEM + key, outbound.ErrInvalidRequest},
+		"with a marker in the text": {
+			"made with -----BEGIN CERTIFICATE-----\n" + certificatePEM, nil,
+		},
 		"with a broken key first": {
 			strings.ReplaceAll(key, "MAA=", "?") + certificatePEM,
 			outbound.ErrInvalidRequest,
@@ -836,4 +839,31 @@ func TestDecodeConf_UnsupportedAction(t *testing.T) {
 			t.Errorf("%s: got %v, want ErrUnsupportedAction", action, err)
 		}
 	}
+}
+
+// The CSMS writes the certificate. No text makes CheckCall panic, and no
+// private key passes.
+func FuzzCheckCall_certificate(f *testing.F) {
+	const key = "-----BEGIN PRIVATE KEY-----\n?\n-----END PRIVATE KEY-----\n"
+
+	f.Add(certificatePEM)
+	f.Add(certificatePEM + certificatePEM)
+	f.Add("subject=CN=A\n" + certificatePEM)
+	f.Add(key + certificatePEM)
+	f.Add(certificatePEM + key)
+	f.Add("not PEM")
+
+	f.Fuzz(func(t *testing.T, text string) {
+		payload, err := json.Marshal(map[string]string{
+			"certificateChain": text,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		err = checkText(t, ocpp16j.ActionCertificateSigned, string(payload))
+		if err == nil && strings.Contains("\n"+text, "\n-----BEGIN PRIV") {
+			t.Errorf("a private key passes: %q", text)
+		}
+	})
 }
