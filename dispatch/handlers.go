@@ -308,6 +308,10 @@ func handleMeterValues(
 // recordOnTransaction records the MeterValues.req on its transaction, and
 // returns false when the request names no transaction that the Central
 // System knows.
+//
+// A Charge Point that did not get the MeterValues.conf "SHOULD send this
+// message again" (section 3.7.1). That is the same report, so it changes
+// nothing.
 func (d *Dispatcher) recordOnTransaction(
 	ctx context.Context,
 	identity chargepoint.Identity,
@@ -327,6 +331,10 @@ func (d *Dispatcher) recordOnTransaction(
 		return false, fmt.Errorf("dispatch: load transaction: %w", err)
 	}
 
+	if endsWith(running.MeterValues(), request.MeterValue()) {
+		return true, nil
+	}
+
 	running, recorded, err := running.RecordMeterValues(request)
 	if err != nil {
 		return false, fmt.Errorf("dispatch: MeterValues: %w", err)
@@ -338,6 +346,20 @@ func (d *Dispatcher) recordOnTransaction(
 	}
 
 	return true, nil
+}
+
+// endsWith reports whether the last values of kept are values. A Charge Point
+// sends its transaction messages in order (section 3.7), so a message that
+// comes again follows its first copy.
+func endsWith(kept, values []types.MeterValue) bool {
+	if len(kept) < len(values) {
+		return false
+	}
+
+	last, lastErr := json.Marshal(kept[len(kept)-len(values):])
+	again, againErr := json.Marshal(values)
+
+	return lastErr == nil && againErr == nil && bytes.Equal(last, again)
 }
 
 // handleStartTransaction starts a transaction (OCPP 1.6, section 4.8). The
@@ -466,9 +488,13 @@ func handleStatusNotification(
 }
 
 // handleStopTransaction records a StopTransaction.req (OCPP 1.6, section
-// 4.10). A request with an idTag gets the idTagInfo of the Decider, and
-// CALLERROR InternalError without an answer, so that the Charge Point
-// retries (section 3.7.1).
+// 4.10). A request with an idTag gets the idTagInfo of the Decider.
+//
+// Without an answer of the Decider, the conf has no idTagInfo: "the Central
+// System SHALL respond with a StopTransaction.conf", and it "MAY send
+// information about the idTag". The stop is a fact that the Central System
+// cannot prevent. A CALLERROR would lose it, because a Charge Point may skip
+// the message after TransactionMessageAttempts failures (section 3.7.1).
 //
 // A transactionId that the Central System does not know, such as -1, gets a
 // StopTransaction.conf too, so that the Charge Point is not blocked (errata
@@ -485,52 +511,52 @@ func handleStopTransaction(
 		return nil, fmt.Errorf("dispatch: StopTransaction.req: %w", err)
 	}
 
-	conf, err := dispatcher.stopAnswer(ctx, identity, request)
-	if err != nil {
-		return nil, err
-	}
+	conf, fault := dispatcher.stopAnswer(ctx, identity, request)
 
 	err = dispatcher.stopTransaction(ctx, identity, request, conf)
 	if err != nil {
+		return nil, errors.Join(err, fault)
+	}
+
+	encoded, err := encode(conf)
+	if err != nil {
 		return nil, err
 	}
 
-	return encode(conf)
+	return encoded, fault
 }
 
 // stopAnswer returns the StopTransaction.conf: with the idTagInfo of the
-// Decider when the request has an idTag, and without one otherwise.
+// Decider when the request has an idTag and the Decider answers, and without
+// one otherwise. The error is the fault of the Decider, and the conf is right
+// then too.
 func (d *Dispatcher) stopAnswer(
 	ctx context.Context,
 	identity chargepoint.Identity,
 	request stoptransaction.Req,
 ) (stoptransaction.Conf, error) {
-	var idTagInfo *types.IdTagInfo
+	var withoutInfo stoptransaction.Conf
 
-	if request.IdTag() != nil {
-		info, err := decide(ctx, d,
-			func(ctx context.Context, csms decider.Decider) (
-				types.IdTagInfo, error,
-			) {
-				return csms.StopTransaction(ctx, identity, request)
-			},
-		)
-		if err != nil {
-			return stoptransaction.Conf{}, fmt.Errorf(
-				"dispatch: StopTransaction: %w", err,
-			)
-		}
+	if request.IdTag() == nil {
+		return withoutInfo, nil
+	}
 
-		idTagInfo = &info
+	info, err := decide(ctx, d,
+		func(ctx context.Context, csms decider.Decider) (
+			types.IdTagInfo, error,
+		) {
+			return csms.StopTransaction(ctx, identity, request)
+		},
+	)
+	if err != nil {
+		return withoutInfo, faultOf(ocpp16j.ActionStopTransaction, err)
 	}
 
 	conf, err := stoptransaction.NewConf(stoptransaction.ConfFields{
-		IdTagInfo: idTagInfo,
+		IdTagInfo: &info,
 	})
 	if err != nil {
-		return stoptransaction.Conf{}, fmt.Errorf(
-			"dispatch: StopTransaction.conf: %w", err,
-		)
+		return withoutInfo, faultOf(ocpp16j.ActionStopTransaction, err)
 	}
 
 	return conf, nil

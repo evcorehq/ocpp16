@@ -300,8 +300,8 @@ func TestReportStatus_KeepsOldCopy(t *testing.T) {
 	}
 }
 
-// Section 4.7: the newest MeterValue of the connector is kept; an older one
-// does not overwrite it, but every request gives its event.
+// Section 4.7: the newest MeterValue of the request is kept, and every request
+// gives its event.
 func TestRecordMeterValues(t *testing.T) {
 	t.Parallel()
 
@@ -324,19 +324,28 @@ func TestRecordMeterValues(t *testing.T) {
 		)
 	}
 
-	unchanged, recorded := chargePoint.RecordMeterValues(
-		meterRequest(t, mainController, earlier),
+	if _, ok := chargePoint.LastMeterValue(integer(t, connector)); ok {
+		t.Error("LastMeterValue(1) reports a value that was never sent")
+	}
+}
+
+// A Charge Point whose clock was too fast takes the time of the Central System
+// from BootNotification.conf (section 4.2). Its next report has an older
+// timestamp, and is what the meter shows now.
+func TestRecordMeterValues_clockSetBack(t *testing.T) {
+	t.Parallel()
+
+	chargePoint, _ := chargepoint.New(identity).RecordMeterValues(
+		meterRequest(t, connector, later),
+	)
+	chargePoint, _ = chargePoint.RecordMeterValues(
+		meterRequest(t, connector, earlier),
 	)
 
-	checkOneEvent(t, recorded, "ChargePointMeterValuesRecorded")
-
-	kept, _ = unchanged.LastMeterValue(integer(t, mainController))
-	if kept.Timestamp() != dateTime(t, later) {
-		t.Errorf("older MeterValue overwrote the newest: %v", kept.Timestamp())
-	}
-
-	if _, ok := unchanged.LastMeterValue(integer(t, connector)); ok {
-		t.Error("LastMeterValue(1) reports a value that was never sent")
+	kept, _ := chargePoint.LastMeterValue(integer(t, connector))
+	if kept.Timestamp() != dateTime(t, earlier) {
+		t.Errorf("LastMeterValue(1) is of %v, want the last report, of %s",
+			kept.Timestamp(), earlier)
 	}
 }
 

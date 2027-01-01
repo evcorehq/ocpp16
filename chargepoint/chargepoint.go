@@ -178,11 +178,12 @@ func (c ChargePoint) Status(connectorId types.Integer) (StatusReport, bool) {
 // transactionId, or a transactionId the Central System never gave, such as
 // -1 (errata v4.0, item 3.18).
 //
-// The Charge Point keeps the newest MeterValue of each connectorId, as
-// reported; connectorId 0 is the main meter (section 6.31). A MeterValue
-// older than the one it keeps does not overwrite it. RecordMeterValues
-// always returns one event with the whole request, because every sample is
-// data the Charge Point reported.
+// The Charge Point keeps the newest MeterValue of the last request of each
+// connectorId, as reported; connectorId 0 is the main meter (section 6.31). The
+// last request that arrives counts, whatever its timestamp, because the clock
+// of a Charge Point can go back when it takes the time of the Central System
+// (section 4.2). RecordMeterValues always returns one event with the whole
+// request, because every sample is data the Charge Point reported.
 func (c ChargePoint) RecordMeterValues(
 	request metervalues.Req,
 ) (ChargePoint, []events.Event) {
@@ -197,19 +198,14 @@ func (c ChargePoint) RecordMeterValues(
 		return c, recorded
 	}
 
-	kept, found := c.meterValues[connectorId]
-	if found && newest.Timestamp().Value().Before(kept.Timestamp().Value()) {
-		return c, recorded
-	}
-
 	c.meterValues = withEntry(c.meterValues, connectorId, newest)
 
 	return c, recorded
 }
 
-// LastMeterValue returns the newest MeterValue that the Charge Point
-// reported for the connector outside a transaction, and false when it has
-// reported none. connectorId 0 is the main meter.
+// LastMeterValue returns the newest MeterValue of the last request that the
+// Charge Point sent for the connector outside a transaction, and false when it
+// has sent none. connectorId 0 is the main meter.
 func (c ChargePoint) LastMeterValue(
 	connectorId types.Integer,
 ) (types.MeterValue, bool) {
