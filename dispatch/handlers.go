@@ -436,8 +436,7 @@ func isSameStart(one, other starttransaction.Req) bool {
 }
 
 // handleStatusNotification records a StatusNotification.req (OCPP 1.6,
-// section 4.9). A report older than the stored one does not replace it, and
-// still gives its event. The answer has no fields (section 6.48).
+// section 4.9). The answer has no fields (section 6.48).
 //
 // The time of receipt is the Dispatcher's clock. A frame that the gateway
 // held while the core was away arrives later than the Charge Point sent it,

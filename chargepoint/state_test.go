@@ -190,55 +190,34 @@ func TestReportStatus(t *testing.T) {
 	}
 }
 
-// Section 4.9 and 6.47: a report older than the kept one does not
-// overwrite it. It still gives its event, because the Charge Point reported
-// it: a fault that was reported late must not get lost.
-func TestReportStatus_OlderKeepsState(t *testing.T) {
+// Section 4.9: a Charge Point MUST send its reports in the order of the events,
+// so the last one counts. Its timestamp can be older, when the clock of the
+// Charge Point went back in between.
+func TestReportStatus_LastReportReplaces(t *testing.T) {
 	t.Parallel()
 
-	chargePoint, _ := chargepoint.New(identity).ReportStatus(
-		statusRequest(t, connector, types.ChargePointStatusCharging, later),
-		receivedAt(t),
-	)
+	for name, second := range map[string]string{
+		"older": earlier, "same time": later, "no timestamp": "",
+	} {
+		chargePoint, _ := chargepoint.New(identity).ReportStatus(
+			statusRequest(t, connector, types.ChargePointStatusCharging, later),
+			receivedAt(t),
+		)
 
-	unchanged, reported := chargePoint.ReportStatus(
-		statusRequest(t, connector, types.ChargePointStatusPreparing, earlier),
-		receivedAt(t).Add(time.Minute),
-	)
+		chargePoint, reported := chargePoint.ReportStatus(
+			statusRequest(
+				t, connector, types.ChargePointStatusAvailable, second,
+			),
+			receivedAt(t),
+		)
 
-	checkOneEvent(t, reported, statusReported)
+		checkOneEvent(t, reported, statusReported)
 
-	report, _ := unchanged.Status(integer(t, connector))
-	if report.Request.Status() != types.ChargePointStatusCharging {
-		t.Errorf("Status(1) = %q, want Charging", report.Request.Status())
-	}
-}
-
-// Section 4.9: a newer report replaces the kept one; one of the same time
-// replaces it too, because it arrived later.
-func TestReportStatus_NewerOrSameTimeReplaces(t *testing.T) {
-	t.Parallel()
-
-	chargePoint, _ := chargepoint.New(identity).ReportStatus(
-		statusRequest(t, connector, types.ChargePointStatusPreparing, earlier),
-		receivedAt(t),
-	)
-
-	chargePoint, _ = chargePoint.ReportStatus(
-		statusRequest(t, connector, types.ChargePointStatusCharging, later),
-		receivedAt(t),
-	)
-
-	chargePoint, reported := chargePoint.ReportStatus(
-		statusRequest(t, connector, types.ChargePointStatusSuspendedEV, later),
-		receivedAt(t),
-	)
-
-	checkOneEvent(t, reported, statusReported)
-
-	report, _ := chargePoint.Status(integer(t, connector))
-	if report.Request.Status() != types.ChargePointStatusSuspendedEV {
-		t.Errorf("Status(1) = %q, want SuspendedEV", report.Request.Status())
+		report, _ := chargePoint.Status(integer(t, connector))
+		if report.Request.Status() != types.ChargePointStatusAvailable {
+			t.Errorf("%s: Status(1) = %q, want Available",
+				name, report.Request.Status())
+		}
 	}
 }
 

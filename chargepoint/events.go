@@ -28,8 +28,7 @@ func (Booted) EventName() string {
 
 // StatusReported is the event of a StatusNotification.req of the Charge
 // Point (OCPP 1.6, section 4.9). Every report gives the event, also when the
-// status stays the same. A report that is older than the kept one gives it
-// too, and the Charge Point still keeps the newer one.
+// status stays the same.
 type StatusReported struct {
 	// Identity is the identity of the Charge Point.
 	Identity Identity
