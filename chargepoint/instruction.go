@@ -139,10 +139,15 @@ func (c ChargePoint) Refuse(messageId string) (ChargePoint, bool) {
 
 // Sent returns the Charge Point after it sent the message, and whether that
 // changed it. It ends the oldest instruction for one such message that the
-// Charge Point accepted.
+// Charge Point accepted. While the status is not Pending, the Charge Point
+// needs no instruction to send. The first message then also ends an instruction
+// that asks for more than one.
 func (c ChargePoint) Sent(message Message) (ChargePoint, bool) {
+	isPending := c.registrationStatus == types.RegistrationStatusPending
+
 	return c.without(func(kept Instruction) bool {
-		return kept.Accepted && kept.Once && kept.covers(message)
+		return kept.Accepted && (kept.Once || !isPending) &&
+			kept.covers(message)
 	})
 }
 

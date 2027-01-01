@@ -8,6 +8,23 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+### ⚠ BREAKING CHANGES
+
+- `store.Transactions` has the method `Transactions`, which lists the
+  transactions of a Charge Point. A store that serves the Data API has it
+  already.
+  ([#58](https://github.com/evcorehq/ocpp16/pull/58))
+
+### Bug Fixes
+
+- A Charge Point that sends its StartTransaction.req again, because it did not
+  get the StartTransaction.conf, gets the same answer (section 3.7.1). Before,
+  a second transaction started, and the first one stayed open.
+  ([#58](https://github.com/evcorehq/ocpp16/pull/58))
+- A trigger that the Charge Point completed before its status became Pending no
+  longer lets it send the message again (OCPP-J 1.6, errata v1.0, item 3.8).
+  ([#58](https://github.com/evcorehq/ocpp16/pull/58))
+
 ## [v0.5.1] - 2027-01-01
 
 ### Bug Fixes

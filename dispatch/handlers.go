@@ -1,6 +1,7 @@
 package dispatch
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -343,6 +344,10 @@ func (d *Dispatcher) recordOnTransaction(
 // idTagInfo comes from the Decider and the transactionId from the store.
 // Without an answer of the Decider it sends CALLERROR InternalError, so
 // that the Charge Point retries (section 3.7.1; ADR 0017).
+//
+// A Charge Point that did not get the StartTransaction.conf sends the same
+// request again. It then gets the same answer, and no second transaction
+// starts.
 func handleStartTransaction(
 	ctx context.Context,
 	dispatcher *Dispatcher,
@@ -352,6 +357,15 @@ func handleStartTransaction(
 	request, err := ocpp16j.DecodePayload[starttransaction.Req](payload)
 	if err != nil {
 		return nil, fmt.Errorf("dispatch: StartTransaction.req: %w", err)
+	}
+
+	running, err := dispatcher.startedBy(ctx, identity, request)
+	if err != nil {
+		return nil, err
+	}
+
+	if running != nil {
+		return encode(running.StartResponse())
 	}
 
 	idTagInfo, err := decide(ctx, dispatcher,
@@ -386,6 +400,39 @@ func handleStartTransaction(
 	}
 
 	return encode(conf)
+}
+
+// startedBy returns the running transaction that the same request started, or
+// nil. A Charge Point sends its transaction messages in chronological order
+// (section 3.7), so that is its last transaction.
+func (d *Dispatcher) startedBy(
+	ctx context.Context,
+	identity chargepoint.Identity,
+	request starttransaction.Req,
+) (*transaction.Transaction, error) {
+	const justTheLast = 1
+
+	found, err := d.store.Transactions(ctx, identity, nil, justTheLast)
+	if err != nil {
+		return nil, fmt.Errorf("dispatch: load last transaction: %w", err)
+	}
+
+	for _, last := range found {
+		_, hasStopped := last.StopRequest()
+		if !hasStopped && isSameStart(last.StartRequest(), request) {
+			return &last, nil
+		}
+	}
+
+	return nil, nil //nolint:nilnil // No error and no such transaction.
+}
+
+// isSameStart reports whether two requests have the same fields.
+func isSameStart(one, other starttransaction.Req) bool {
+	first, firstErr := ocpp16j.EncodePayload(one)
+	second, secondErr := ocpp16j.EncodePayload(other)
+
+	return firstErr == nil && secondErr == nil && bytes.Equal(first, second)
 }
 
 // handleStatusNotification records a StatusNotification.req (OCPP 1.6,
