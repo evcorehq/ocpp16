@@ -16,6 +16,7 @@ import (
 	"github.com/evcorehq/ocpp16/dispatch"
 	"github.com/evcorehq/ocpp16/events"
 	"github.com/evcorehq/ocpp16/memstore"
+	"github.com/evcorehq/ocpp16/transaction"
 	"github.com/evcorehq/ocpp16j"
 	"github.com/evcorehq/ocpp16messages/authorize"
 	"github.com/evcorehq/ocpp16messages/bootnotification"
@@ -52,10 +53,11 @@ const (
 	// answers.
 	deciderWait = 50 * time.Millisecond
 	// emptyConf is the CallResult of a .conf without fields.
-	emptyConf = `[3,"19223201",{}]`
-	// acceptedTag is the CallResult of a .conf with idTagInfo Accepted.
+	emptyConf          = `[3,"19223201",{}]`
+	transactionStarted = "TransactionStarted"
 	transactionStopped = "TransactionStopped"
-	acceptedTag        = `[3,"19223201",{"idTagInfo":{"status":"Accepted"}}]`
+	// acceptedTag is the CallResult of a .conf with idTagInfo Accepted.
+	acceptedTag = `[3,"19223201",{"idTagInfo":{"status":"Accepted"}}]`
 )
 
 // noFields is a payload without fields.
@@ -216,7 +218,8 @@ func (unknownVendor) DataTransfer(
 	})
 }
 
-// failingStore is a store that cannot save a Charge Point.
+// failingStore is a store that cannot save a Charge Point or list its
+// transactions.
 type failingStore struct {
 	*memstore.Store
 }
@@ -227,6 +230,12 @@ func (failingStore) SaveChargePoint(
 	...events.Record,
 ) error {
 	return errStore
+}
+
+func (failingStore) Transactions(
+	context.Context, chargepoint.Identity, *types.Integer, int,
+) ([]transaction.Transaction, error) {
+	return nil, errStore
 }
 
 func newDispatcher(
@@ -511,7 +520,7 @@ func TestHandleCall_Transaction(t *testing.T) {
 		acceptedTag)
 
 	checkEvents(t, store,
-		"TransactionStarted", "TransactionMeterValuesRecorded",
+		transactionStarted, "TransactionMeterValuesRecorded",
 		transactionStopped)
 }
 
@@ -531,7 +540,7 @@ func TestHandleCall_StopTransactionResent(t *testing.T) {
 	mustHandle(t, dispatcher, ocpp16j.ActionStopTransaction, stopPayload,
 		acceptedTag)
 
-	checkEvents(t, store, "TransactionStarted", transactionStopped)
+	checkEvents(t, store, transactionStarted, transactionStopped)
 }
 
 // Without an answer of the Decider, StartTransaction and a
@@ -600,17 +609,22 @@ func TestHandleCall_MeterValuesWithoutTransaction(t *testing.T) {
 func TestHandleCall_StoreFault(t *testing.T) {
 	t.Parallel()
 
-	answer, err := newDispatcher(
-		failingStore{Store: memstore.New()}, answering(),
-	).HandleCall(
-		context.Background(), chargePointId,
-		stationCall(t, ocpp16j.ActionBootNotification, bootPayload),
-	)
-	if !errors.Is(err, errStore) {
-		t.Errorf("err = %v, want errStore", err)
-	}
+	for action, payload := range map[ocpp16j.Action]string{
+		ocpp16j.ActionBootNotification: bootPayload,
+		ocpp16j.ActionStartTransaction: startPayload,
+	} {
+		answer, err := newDispatcher(
+			failingStore{Store: memstore.New()}, answering(),
+		).HandleCall(
+			context.Background(), chargePointId,
+			stationCall(t, action, payload),
+		)
+		if !errors.Is(err, errStore) {
+			t.Errorf("%s: err = %v, want errStore", action, err)
+		}
 
-	isInternalError(t, answer)
+		isInternalError(t, answer)
+	}
 }
 
 // checkRefused compares the one event of the store with want. The
@@ -852,4 +866,54 @@ func isInternalError(t *testing.T, answer ocpp16j.Message) {
 		callError.ErrorCode() != ocpp16j.ErrorCodeInternalError {
 		t.Errorf("got %s, want CALLERROR InternalError", asText(t, answer))
 	}
+}
+
+// A Charge Point that did not get the StartTransaction.conf sends "this message
+// again" (section 3.7.1). It is one transaction, so it gets the same answer.
+func TestHandleCall_StartTransactionResent(t *testing.T) {
+	t.Parallel()
+
+	const answer = `[3,"19223201",{"idTagInfo":{"status":"Accepted"},` +
+		`"transactionId":1}]`
+
+	store := memstore.New()
+	dispatcher := newDispatcher(store, answering())
+
+	mustHandle(t, dispatcher, ocpp16j.ActionStartTransaction, startPayload,
+		answer)
+	mustHandle(t, dispatcher, ocpp16j.ActionStartTransaction, startPayload,
+		answer)
+
+	checkEvents(t, store, transactionStarted)
+}
+
+// A request that is not the same, or that comes after the end of the last
+// transaction, starts a new one.
+func TestHandleCall_StartTransactionNext(t *testing.T) {
+	t.Parallel()
+
+	const second = `[3,"19223201",{"idTagInfo":{"status":"Accepted"},` +
+		`"transactionId":2}]`
+
+	store := memstore.New()
+	dispatcher := newDispatcher(store, answering())
+	handleAll := func(action ocpp16j.Action, payload string) {
+		_, err := handle(t, dispatcher, action, payload)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	handleAll(ocpp16j.ActionStartTransaction, startPayload)
+	mustHandle(t, dispatcher, ocpp16j.ActionStartTransaction,
+		strings.ReplaceAll(startPayload, `"connectorId":1`, `"connectorId":2`),
+		second)
+
+	stopped := memstore.New()
+	dispatcher = newDispatcher(stopped, answering())
+
+	handleAll(ocpp16j.ActionStartTransaction, startPayload)
+	handleAll(ocpp16j.ActionStopTransaction, stopPayload)
+	mustHandle(t, dispatcher, ocpp16j.ActionStartTransaction, startPayload,
+		second)
 }
