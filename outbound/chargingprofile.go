@@ -120,9 +120,11 @@ func checkProfileTarget(
 		types.ChargingProfilePurposeTypeChargePointMaxProfile
 	txProfile := purpose == types.ChargingProfilePurposeTypeTxProfile
 
+	err := checkConnector(connector)
+
 	switch {
-	case connector.Value() < chargePointConnector:
-		return checkConnector(connector)
+	case err != nil:
+		return err
 	case maxProfile && !whole:
 		return invalid("connectorId must be 0 for a ChargePointMaxProfile " +
 			"(OCPP 1.6, section 3.13.1)")

@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/evcorehq/ocpp16/chargepoint"
-	"github.com/evcorehq/ocpp16/outbound"
 	"github.com/evcorehq/ocpp16j"
 	"github.com/evcorehq/ocpp16messages/changeconfiguration"
 	types "github.com/evcorehq/ocpp16types"
@@ -225,15 +224,10 @@ func endOf(
 func configurationStatus(
 	result ocpp16j.CallResult,
 ) types.ConfigurationStatus {
-	decoded, err := outbound.DecodeConf(
-		ocpp16j.ActionChangeConfiguration, result.Payload(),
+	conf, err := ocpp16j.DecodePayload[changeconfiguration.Conf](
+		result.Payload(),
 	)
 	if err != nil {
-		return ""
-	}
-
-	conf, ok := decoded.(changeconfiguration.Conf)
-	if !ok {
 		return ""
 	}
 
