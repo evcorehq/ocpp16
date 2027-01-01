@@ -19,13 +19,13 @@ The aggregate holds:
 - the newest MeterValue of each connector outside a transaction (section 4.7),
   from [ChargePoint.RecordMeterValues].
 
-State is never overwritten by an older message: each method compares the time of
-the message with the time of the state it keeps. DataTransfer (section 4.3)
-changes no state: [DataTransferred] carries the request and the response
-untouched to the Events API. The same goes for the progress reports of sections
-4.4 and 4.5: [DiagnosticsStatusReported] and [FirmwareStatusReported].
-[Connected] and [Disconnected] carry its WebSocket connection there, and
-[CallRefused] a Call that got a CallError.
+The last StatusNotification.req that arrived counts, because a Charge Point
+sends them in order (section 4.9). An older MeterValue never replaces a newer
+one. DataTransfer (section 4.3) changes no state: [DataTransferred] carries the
+request and the response untouched to the Events API. The same goes for the
+progress reports of sections 4.4 and 4.5: [DiagnosticsStatusReported] and
+[FirmwareStatusReported]. [Connected] and [Disconnected] carry its WebSocket
+connection there, and [CallRefused] a Call that got a CallError.
 
 Each change returns its domain events, which the store saves with the aggregate
 (package store). The event names start with "ChargePoint".

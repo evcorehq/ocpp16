@@ -31,6 +31,10 @@ var ErrBootTriggered = errors.New(
 // BootNotification in status Accepted, with [ErrBootTriggered] (section 5.17,
 // errata v4.0, item 3.40).
 //
+// It lets an ExtendedTriggerMessage for a BootNotification through: the erratum
+// names only the TriggerMessage of section 5.17, and the Security Whitepaper
+// (section 6.16) sets no such limit.
+//
 // It notes the message that a TriggerMessage or an ExtendedTriggerMessage asks
 // for. In status Pending, HandleCall takes that message (section 4.2) once
 // [Dispatcher.Answered] got the answer that accepts the CALL. The status can

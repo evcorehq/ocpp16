@@ -142,19 +142,12 @@ func (c ChargePoint) MaySend(message Message) bool {
 // state and its event.
 //
 // The Charge Point keeps the last report of each connectorId, as reported:
-// connectorId 0 is the Charge Point main controller (section 6.47). A
-// report older than the one it keeps for that connectorId does not
-// overwrite it. [StatusReport.ReportedAt] gives the time of each report. A
-// report of the same time replaces the one it keeps, because it arrived later.
+// connectorId 0 is the Charge Point main controller (section 6.47).
 //
-// ReportStatus always returns the event, also for an older report: a Charge
-// Point that was offline reports late, and its report can hold a fault that no
-// other message has. The timestamp of the request says when it happened.
-//
-// When one report has a timestamp and the other has none, the comparison sets
-// the Charge Point's clock against the Central System's clock. If the Charge
-// Point's clock runs ahead, a newer report without a timestamp can look older,
-// and the Charge Point keeps the other one. Section 6.47 gives no better rule.
+// The last report that arrived counts, whatever its timestamp. Section 4.9
+// says that a Charge Point MUST send its reports in the order in which the
+// events occurred, and its clock can go back when it takes the time of the
+// Central System. [StatusReport.ReportedAt] gives the time of each report.
 func (c ChargePoint) ReportStatus(
 	request statusnotification.Req,
 	receivedAt time.Time,
@@ -162,10 +155,7 @@ func (c ChargePoint) ReportStatus(
 	report := StatusReport{Request: request, ReceivedAt: receivedAt}
 	connectorId := request.ConnectorId()
 
-	kept, ok := c.statuses[connectorId]
-	if !ok || !report.ReportedAt().Before(kept.ReportedAt()) {
-		c.statuses = withEntry(c.statuses, connectorId, report)
-	}
+	c.statuses = withEntry(c.statuses, connectorId, report)
 
 	return c, []events.Event{StatusReported{
 		Identity:   c.identity,

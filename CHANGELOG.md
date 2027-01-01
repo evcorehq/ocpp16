@@ -24,6 +24,11 @@ with the section names of Conventional Changelog. The project follows
 - A trigger that the Charge Point completed before its status became Pending no
   longer lets it send the message again (OCPP-J 1.6, errata v1.0, item 3.8).
   ([#58](https://github.com/evcorehq/ocpp16/pull/58))
+- `chargepoint.ChargePoint.ReportStatus` keeps the last report that arrived: a
+  Charge Point sends them in the order of the events (section 4.9). Before, it
+  dropped each report with an older timestamp, so a Charge Point that set a fast
+  clock back kept an old status until the clock caught up.
+  ([#60](https://github.com/evcorehq/ocpp16/pull/60))
 
 ### Documentation
 

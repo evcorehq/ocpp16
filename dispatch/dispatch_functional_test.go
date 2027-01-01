@@ -466,8 +466,8 @@ func TestHandleCall_faultInTheAnswer(t *testing.T) {
 	checkEvents(t, store)
 }
 
-// StatusNotification is stored as reported, and an older report gives only its
-// event (OCPP 1.6, section 4.9). The answer has no fields (section 6.48).
+// The last StatusNotification that arrives is stored, also with an older
+// timestamp (OCPP 1.6, section 4.9). The answer has no fields (section 6.48).
 func TestHandleCall_StatusNotification(t *testing.T) {
 	t.Parallel()
 
@@ -481,7 +481,7 @@ func TestHandleCall_StatusNotification(t *testing.T) {
 		`{"connectorId":1,"errorCode":"NoError","status":"Available",`+
 			`"timestamp":"2026-12-21T11:00:00Z"}`, emptyConf)
 
-	checkStatus(t, store, types.ChargePointStatusCharging)
+	checkStatus(t, store, types.ChargePointStatusAvailable)
 	checkEvents(t, store,
 		"ChargePointStatusReported", "ChargePointStatusReported")
 }
