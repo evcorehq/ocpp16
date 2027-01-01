@@ -25,6 +25,11 @@ with the section names of Conventional Changelog. The project follows
   longer lets it send the message again (OCPP-J 1.6, errata v1.0, item 3.8).
   ([#58](https://github.com/evcorehq/ocpp16/pull/58))
 
+### Documentation
+
+- The testing guide names PostgreSQL 16, the oldest version that EVCore supports,
+  in place of 19.
+
 ## [v0.5.1] - 2027-01-01
 
 ### Bug Fixes
