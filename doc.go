@@ -41,6 +41,8 @@
 //   - store: the repositories of the aggregates, a port.
 //   - decider: the Decider, the port through which the CSMS gives business
 //     answers.
+//   - credentials: the changes of the password and of the security profile that
+//     the Central System makes (Security Whitepaper, A01 and A05).
 //   - outbound: the Calls of the operations that the Central System initiates
 //     (chapter 5), and the decoding of their answers.
 //   - dispatch: the answers to the operations that a Charge Point initiates

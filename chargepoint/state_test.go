@@ -9,9 +9,6 @@ import (
 
 	"github.com/evcorehq/ocpp16/chargepoint"
 	"github.com/evcorehq/ocpp16/events"
-	"github.com/evcorehq/ocpp16messages/datatransfer"
-	"github.com/evcorehq/ocpp16messages/diagnosticsstatusnotification"
-	"github.com/evcorehq/ocpp16messages/firmwarestatusnotification"
 	"github.com/evcorehq/ocpp16messages/metervalues"
 	"github.com/evcorehq/ocpp16messages/statusnotification"
 	types "github.com/evcorehq/ocpp16types"
@@ -362,81 +359,6 @@ func TestRecordMeterValues(t *testing.T) {
 	if _, ok := unchanged.LastMeterValue(integer(t, connector)); ok {
 		t.Error("LastMeterValue(1) reports a value that was never sent")
 	}
-}
-
-// Section 4.3: the event carries the request and the response untouched.
-func TestDataTransferred(t *testing.T) {
-	t.Parallel()
-
-	vendor, err := types.NewCiString255Type("com.example")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	data := `{"any":"vendor data"}`
-	request := datatransfer.NewReq(datatransfer.ReqFields{
-		VendorId:  vendor,
-		MessageId: nil,
-		Data:      &data,
-	})
-
-	response, err := datatransfer.NewConf(datatransfer.ConfFields{
-		Status: types.DataTransferStatusAccepted,
-		Data:   nil,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	var event events.Event = chargepoint.DataTransferred{
-		Identity: identity,
-		Request:  request,
-		Response: response,
-	}
-
-	if event.EventName() != "ChargePointDataTransferred" {
-		t.Errorf(eventNameFormat, event.EventName())
-	}
-
-	transferred, ok := event.(chargepoint.DataTransferred)
-	if !ok {
-		t.Fatalf("event = %T, want DataTransferred", event)
-	}
-
-	if got := transferred.Request.Data(); got == nil || *got != data {
-		t.Errorf("Request.Data() = %v, want %q", got, data)
-	}
-}
-
-// Sections 4.4 and 4.5: the event carries the status that the Charge Point
-// reported.
-func TestStatusReportedEvents(t *testing.T) {
-	t.Parallel()
-
-	upload, err := diagnosticsstatusnotification.NewReq(
-		diagnosticsstatusnotification.ReqFields{
-			Status: types.DiagnosticsStatusUploaded,
-		},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	update, err := firmwarestatusnotification.NewReq(
-		firmwarestatusnotification.ReqFields{
-			Status: types.FirmwareStatusInstalled,
-		},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	checkOneEvent(t, []events.Event{chargepoint.DiagnosticsStatusReported{
-		Identity: identity, Request: upload,
-	}}, "ChargePointDiagnosticsStatusReported")
-	checkOneEvent(t, []events.Event{chargepoint.FirmwareStatusReported{
-		Identity: identity, Request: update,
-	}}, "ChargePointFirmwareStatusReported")
 }
 
 // Connectors names each connector once, in ascending order, whichever

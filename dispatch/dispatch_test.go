@@ -218,7 +218,7 @@ func checkAnswer(t *testing.T, call ocpp16j.Call, want string) {
 	}
 }
 
-// checkErrorCode checks that the Dispatcher without store answers call with
+// checkErrorCode checks that the Dispatcher without Decider answers call with
 // a CallError with the code want and the UniqueId of the Call, and reports
 // no fault of its own: the fault is the Charge Point's.
 func checkErrorCode(

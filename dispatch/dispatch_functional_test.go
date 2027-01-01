@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -53,7 +54,8 @@ const (
 	// answers.
 	deciderWait = 50 * time.Millisecond
 	// emptyConf is the CallResult of a .conf without fields.
-	emptyConf          = `[3,"19223201",{}]`
+	emptyConf = `[3,"19223201",{}]`
+	// The names of the events of a transaction.
 	transactionStarted = "TransactionStarted"
 	transactionStopped = "TransactionStopped"
 	// acceptedTag is the CallResult of a .conf with idTagInfo Accepted.
@@ -492,14 +494,60 @@ func TestHandleCall_ProgressReports(t *testing.T) {
 	store := memstore.New()
 	dispatcher := newDispatcher(store, nil)
 
+	const (
+		upload = `{"status":"Uploaded"}`
+		update = `{"status":"Installed"}`
+	)
+
 	mustHandle(t, dispatcher, ocpp16j.ActionDiagnosticsStatusNotification,
-		`{"status":"Uploaded"}`, emptyConf)
+		upload, emptyConf)
 	mustHandle(t, dispatcher, ocpp16j.ActionFirmwareStatusNotification,
-		`{"status":"Installed"}`, emptyConf)
+		update, emptyConf)
 
 	checkEvents(t, store,
 		"ChargePointDiagnosticsStatusReported",
 		"ChargePointFirmwareStatusReported")
+	checkReports(t, store, upload, update)
+}
+
+// checkReports checks the requests in the events of the store.
+func checkReports(t *testing.T, store *memstore.Store, want ...string) {
+	t.Helper()
+
+	got := make([]string, len(store.Events()))
+
+	for index, saved := range store.Events() {
+		switch event := saved.Event.(type) {
+		case chargepoint.DiagnosticsStatusReported:
+			got[index] = encoded(t, event.Request)
+		case chargepoint.FirmwareStatusReported:
+			got[index] = encoded(t, event.Request)
+		case chargepoint.SecurityEventReported:
+			got[index] = encoded(t, event.Request)
+		case chargepoint.LogStatusReported:
+			got[index] = encoded(t, event.Request)
+		case chargepoint.SignedFirmwareStatusReported:
+			got[index] = encoded(t, event.Request)
+		default:
+			t.Fatalf("event %T, want a report", event)
+		}
+	}
+
+	if !slices.Equal(got, want) {
+		t.Errorf("requests %q, want %q", got, want)
+	}
+}
+
+// encoded returns the JSON text of a message.
+func encoded[P ocpp16j.Payload](t *testing.T, message P) string {
+	t.Helper()
+
+	payload, err := ocpp16j.EncodePayload(message)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return string(payload)
 }
 
 // A transaction runs from StartTransaction to StopTransaction (OCPP 1.6,

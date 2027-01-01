@@ -19,18 +19,25 @@ func TestHandleCall_SecurityReports(t *testing.T) {
 	store := memstore.New()
 	dispatcher := newDispatcher(store, nil)
 
+	const (
+		security = `{"type":"InvalidCentralSystemCertificate",` +
+			`"timestamp":"2026-12-21T12:00:00Z"}`
+		upload = `{"status":"Uploading","requestId":1}`
+		update = `{"status":"InvalidSignature","requestId":1}`
+	)
+
 	mustHandle(t, dispatcher, ocpp16j.ActionSecurityEventNotification,
-		`{"type":"InvalidCentralSystemCertificate",`+
-			`"timestamp":"2026-12-21T12:00:00Z"}`, emptyConf)
+		security, emptyConf)
 	mustHandle(t, dispatcher, ocpp16j.ActionLogStatusNotification,
-		`{"status":"Uploading","requestId":1}`, emptyConf)
+		upload, emptyConf)
 	mustHandle(t, dispatcher, ocpp16j.ActionSignedFirmwareStatusNotification,
-		`{"status":"InvalidSignature","requestId":1}`, emptyConf)
+		update, emptyConf)
 
 	checkEvents(t, store,
 		"ChargePointSecurityEventReported",
 		"ChargePointLogStatusReported",
 		"ChargePointSignedFirmwareStatusReported")
+	checkReports(t, store, security, upload, update)
 }
 
 // The CSMS answers a SignCertificate.req. When it gives no answer, or there
