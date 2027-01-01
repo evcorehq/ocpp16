@@ -48,8 +48,11 @@
 //   - BootNotification: status Pending with the interval [BootRetryInterval].
 //     Pending means the Central System is not yet ready to accept the Charge
 //     Point (OCPP 1.6, section 7.38).
-//   - StartTransaction and StopTransaction: CALLERROR InternalError. The Charge
-//     Point retries a transaction message (OCPP 1.6, section 3.7.1).
+//   - StartTransaction: CALLERROR InternalError. The Charge Point retries a
+//     transaction message (OCPP 1.6, section 3.7.1).
+//   - StopTransaction: a conf without idTagInfo. The stop is recorded, because
+//     the Central System cannot prevent it, and the information about the idTag
+//     is optional (section 4.10).
 //   - Authorize and DataTransfer: CALLERROR InternalError. A DataTransfer.conf
 //     with status UnknownVendorId and data counts as no answer (section
 //     4.3).

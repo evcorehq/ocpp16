@@ -15,12 +15,12 @@
 //   - the newest MeterValue of each connector outside a transaction
 //     (section 4.7), from [ChargePoint.RecordMeterValues].
 //
-// The last StatusNotification.req that arrived counts, because a Charge Point
-// sends them in order (section 4.9). An older MeterValue never replaces a newer
-// one. DataTransfer
-// (section 4.3) changes no state: [DataTransferred] carries the request and
-// the response untouched to the Events API. The same goes for the progress
-// reports of sections 4.4 and 4.5: [DiagnosticsStatusReported] and
+// The last request that arrives counts, whatever its timestamp: a Charge Point
+// sends its reports in order (section 4.9), and its clock can go back.
+//
+// DataTransfer (section 4.3) changes no state: [DataTransferred] carries the
+// request and the response untouched to the Events API. The same goes for the
+// progress reports of sections 4.4 and 4.5: [DiagnosticsStatusReported] and
 // [FirmwareStatusReported].
 // [Connected] and [Disconnected] carry its WebSocket connection there, and
 // [CallRefused] a Call that got a CallError.

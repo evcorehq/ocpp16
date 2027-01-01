@@ -91,7 +91,9 @@ func TestHandleCall_EmptyAnswer(t *testing.T) {
 			`{"csr":"PEM"}`, `[3,"19223201",{"status":"Rejected"}]`, nil,
 		},
 		ocpp16j.ActionStartTransaction: {startPayload, internalError, nil},
-		ocpp16j.ActionStopTransaction:  {stopPayload, internalError, nil},
+		ocpp16j.ActionStopTransaction: {
+			stopPayload, emptyConf, []string{transactionStopped},
+		},
 	} {
 		t.Run(action.String(), func(t *testing.T) {
 			t.Parallel()

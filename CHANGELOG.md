@@ -25,6 +25,19 @@ with the section names of Conventional Changelog. The project follows
   get the StartTransaction.conf, gets the same answer (section 3.7.1). Before,
   a second transaction started, and the first one stayed open.
   ([#58](https://github.com/evcorehq/ocpp16/pull/58))
+- A StopTransaction.req with an idTag is recorded, and gets a conf without
+  idTagInfo, when the `Decider` gives no answer (section 4.10). Before, it got
+  InternalError, and the stop was lost when the Charge Point stopped trying
+  (section 3.7.1).
+  ([#68](https://github.com/evcorehq/ocpp16/issues/68))
+- A Charge Point that sends its MeterValues.req again, because it did not get the
+  MeterValues.conf, adds nothing to the transaction (section 3.7.1). Before, the
+  transaction kept the values twice.
+  ([#64](https://github.com/evcorehq/ocpp16/issues/64))
+- `chargepoint.ChargePoint.RecordMeterValues` keeps the values of the last
+  request that arrived, as `ReportStatus` does. Before, a Charge Point that set a
+  fast clock back kept old values until the clock caught up.
+  ([#65](https://github.com/evcorehq/ocpp16/issues/65))
 - A trigger that the Charge Point completed before its status became Pending no
   longer lets it send the message again (OCPP-J 1.6, errata v1.0, item 3.8).
   ([#58](https://github.com/evcorehq/ocpp16/pull/58))
@@ -34,9 +47,9 @@ with the section names of Conventional Changelog. The project follows
   clock back kept an old status until the clock caught up.
   ([#60](https://github.com/evcorehq/ocpp16/pull/60))
 - A trigger for every connector lets each of them send one message (section
-  5.17), also when the Charge Point boots into Pending in between. Before, the
-  second connector was refused after the boot, and a pending Charge Point could
-  send the message of one connector without end.
+  5.17), also when a Charge Point that was not accepted yet boots into Pending
+  in between. Before, the second connector was refused after the boot, and a
+  pending Charge Point could send the message of one connector without end.
   ([#67](https://github.com/evcorehq/ocpp16/pull/67))
 - SignedUpdateFirmware.req does not go out without a signing certificate
   (Security Whitepaper, L01.FR.11) or without a signature (L01.FR.09).

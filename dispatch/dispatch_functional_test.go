@@ -591,30 +591,101 @@ func TestHandleCall_StopTransactionResent(t *testing.T) {
 	checkEvents(t, store, transactionStarted, transactionStopped)
 }
 
-// Without an answer of the Decider, StartTransaction and a
-// StopTransaction with an idTag get CALLERROR InternalError, so that the
-// Charge Point retries (OCPP 1.6, section 3.7.1; ADR 0017). Nothing is
-// stored.
-func TestHandleCall_TransactionNoAnswer(t *testing.T) {
+// Without an answer of the Decider, StartTransaction gets CALLERROR
+// InternalError, so that the Charge Point retries (OCPP 1.6, section 3.7.1; ADR
+// 0017). Nothing is stored.
+func TestHandleCall_StartTransactionNoAnswer(t *testing.T) {
 	t.Parallel()
 
-	for action, payload := range map[ocpp16j.Action]string{
-		ocpp16j.ActionStartTransaction: startPayload,
-		ocpp16j.ActionStopTransaction:  stopPayload,
-	} {
-		store := memstore.New()
+	store := memstore.New()
 
-		answer, err := newDispatcher(store, nil).HandleCall(
-			context.Background(),
-			chargePointId, stationCall(t, action, payload),
-		)
-		if err == nil {
-			t.Errorf("%s: err = nil, want the reason", action)
-		}
-
-		isInternalError(t, answer)
-		checkEvents(t, store)
+	answer, err := newDispatcher(store, nil).HandleCall(
+		context.Background(), chargePointId,
+		stationCall(t, ocpp16j.ActionStartTransaction, startPayload),
+	)
+	if err == nil {
+		t.Error("no error, want the reason")
 	}
+
+	isInternalError(t, answer)
+	checkEvents(t, store)
+}
+
+// Without an answer of the Decider, the stop is recorded all the same: "the
+// Central System SHALL respond with a StopTransaction.conf", and the
+// information about the idTag is optional (section 4.10). A Charge Point may
+// skip a message that keeps failing (section 3.7.1), and then the stop would be
+// lost.
+func TestHandleCall_StopTransactionNoAnswer(t *testing.T) {
+	t.Parallel()
+
+	err := stopWith(t, &fakeDecider{err: errNoAnswer, block: false})
+	if !errors.Is(err, errNoAnswer) {
+		t.Errorf("err = %v, want the reason", err)
+	}
+}
+
+// A Central System without a Decider does the same, and has no fault.
+func TestHandleCall_StopTransactionNoDecider(t *testing.T) {
+	t.Parallel()
+
+	err := stopWith(t, nil)
+	if err != nil {
+		t.Errorf("err = %v, want none", err)
+	}
+}
+
+// stopWith stops a transaction while csms is the Decider, and checks the conf
+// and the events. It returns the fault of the Dispatcher.
+func stopWith(t *testing.T, csms *fakeDecider) error {
+	t.Helper()
+
+	store := memstore.New()
+
+	_, err := handle(t, newDispatcher(store, answering()),
+		ocpp16j.ActionStartTransaction, startPayload)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	withData := strings.Replace(stopPayload, `"transactionId":1`,
+		`"transactionId":1,"transactionData":[{"timestamp":`+
+			`"2026-12-21T12:30:00Z","sampledValue":[{"value":"2000"}]}]`, once)
+
+	answer, err := handle(t, newDispatcher(store, csms),
+		ocpp16j.ActionStopTransaction, withData)
+	if answer != emptyConf {
+		t.Errorf(mismatch, answer, emptyConf)
+	}
+
+	checkEvents(t, store, transactionStarted, transactionStopped)
+
+	request, stopped := onlyTransaction(t, store).StopRequest()
+	if !stopped || len(request.TransactionData()) != once {
+		t.Errorf("stopped %t with %d meter values, want one",
+			stopped, len(request.TransactionData()))
+	}
+
+	return err
+}
+
+// once is the number of one thing.
+const once = 1
+
+// onlyTransaction returns the one transaction that the store has.
+func onlyTransaction(
+	t *testing.T, store *memstore.Store,
+) transaction.Transaction {
+	t.Helper()
+
+	const first, enough = 0, 2
+
+	found, err := store.Transactions(t.Context(), chargePointId, nil, enough)
+	if err != nil || len(found) != once {
+		t.Fatalf("%d transactions, error %v, want one", len(found), err)
+	}
+
+	return found[first]
 }
 
 // A StopTransaction.req without idTag gets a conf without idTagInfo, and the
