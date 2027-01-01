@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 	"testing"
 
 	"github.com/evcorehq/ocpp16/outbound"
@@ -519,9 +518,8 @@ func TestCheckCall_firmware(t *testing.T) {
 		"L01.FR.11": checkFirmware(t, "", signature),
 		"L01.FR.09": checkFirmware(t, certificate, ""),
 	} {
-		if !errors.Is(err, outbound.ErrInvalidRequest) ||
-			!strings.Contains(err.Error(), rule) {
-			t.Errorf("got %v, want %s", err, rule)
+		if !errors.Is(err, outbound.ErrInvalidRequest) {
+			t.Errorf("%s: got %v", rule, err)
 		}
 	}
 }

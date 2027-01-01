@@ -278,6 +278,50 @@ func TestChargePoint_MaySend_connector(t *testing.T) {
 	}
 }
 
+// A trigger for every connector lets each of them send one message while the
+// Charge Point is Pending (section 5.17). Connector 0 is the main meter and
+// counts as one of them.
+func TestChargePoint_Sent_everyConnector(t *testing.T) {
+	t.Parallel()
+
+	const main, one = int32(0), int32(1)
+
+	meter := func(connectorId int32) chargepoint.Message {
+		return chargepoint.Message{
+			Action:      ocpp16j.ActionMeterValues,
+			ConnectorId: &connectorId,
+		}
+	}
+
+	before, _ := bootedWith(t, types.RegistrationStatusPending).Trigger(
+		chargepoint.Instruction{
+			MessageId: callId,
+			Message: chargepoint.Message{
+				Action: ocpp16j.ActionMeterValues, ConnectorId: nil,
+			},
+			Once: false, Accepted: false, Done: nil,
+		},
+	).Accept(callId)
+
+	station, changed := before.Sent(meter(main))
+	if !changed || station.MaySend(meter(main)) {
+		t.Error("connector 0 may send again")
+	}
+
+	if !before.MaySend(meter(main)) {
+		t.Error("the message changed the Charge Point before it")
+	}
+
+	for _, kept := range station.Triggered() {
+		copy(kept.Done, []int32{one})
+	}
+
+	station = reboot(t, station, types.RegistrationStatusPending)
+	if station.MaySend(meter(main)) || !station.MaySend(meter(one)) {
+		t.Errorf("after a boot, the instructions are %+v", station.Triggered())
+	}
+}
+
 // A message ID can come again on a new connection. The answer then belongs to
 // the new CALL.
 func TestChargePoint_Trigger_sameMessageId(t *testing.T) {
