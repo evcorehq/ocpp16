@@ -21,6 +21,10 @@ with the section names of Conventional Changelog. The project follows
 
 ### Bug Fixes
 
+- `outbound.NewCall` and `outbound.CheckCall` refuse a certificate that is not
+  PEM encoded in CertificateSigned.req, InstallCertificate.req and
+  SignedUpdateFirmware.req (Security Whitepaper, A00.FR.507).
+  ([#71](https://github.com/evcorehq/ocpp16/issues/71))
 - A Charge Point that sends its StartTransaction.req again, because it did not
   get the StartTransaction.conf, gets the same answer (section 3.7.1). Before,
   a second transaction started, and the first one stayed open.
