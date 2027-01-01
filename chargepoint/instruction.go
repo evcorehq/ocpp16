@@ -55,11 +55,15 @@ type Instruction struct {
 	// Accepted is true once the Charge Point answered that it will send the
 	// message.
 	Accepted bool `json:"accepted"`
+	// Done holds the connectors whose message came, when the CALL asks for one
+	// message of every connector. Connector 0 is the Charge Point itself.
+	Done []int32 `json:"done,omitempty"`
 }
 
 // clone returns a copy that shares no value with i.
 func (i Instruction) clone() Instruction {
 	i.ConnectorId = cloned(i.ConnectorId)
+	i.Done = slices.Clone(i.Done)
 
 	return i
 }
@@ -139,16 +143,43 @@ func (c ChargePoint) Refuse(messageId string) (ChargePoint, bool) {
 
 // Sent returns the Charge Point after it sent the message, and whether that
 // changed it. It ends the oldest instruction for one such message that the
-// Charge Point accepted. While the status is not Pending, the Charge Point
-// needs no instruction to send. The first message then also ends an instruction
-// that asks for more than one.
+// Charge Point accepted.
+//
+// An instruction for every connector lets each of them send one message, also
+// when the status becomes Pending after the first one. An accepted Charge Point
+// needs no instruction to send, so its first message ends the instruction. It
+// then does not count in a later Pending (section 4.2). Before the first boot,
+// only a message that names no connector does so.
 func (c ChargePoint) Sent(message Message) (ChargePoint, bool) {
-	isPending := c.registrationStatus == types.RegistrationStatusPending
-
-	return c.without(func(kept Instruction) bool {
-		return kept.Accepted && (kept.Once || !isPending) &&
-			kept.covers(message)
+	ended, changed := c.without(func(kept Instruction) bool {
+		return kept.allows(message) && c.ends(kept, message)
 	})
+	if changed || message.ConnectorId == nil {
+		return ended, changed
+	}
+
+	index := slices.IndexFunc(c.triggered, func(kept Instruction) bool {
+		return kept.allows(message)
+	})
+	if index == noIndex {
+		return c, false
+	}
+
+	instruction := c.triggered[index].clone()
+	instruction.Done = append(instruction.Done, *message.ConnectorId)
+
+	c.triggered = slices.Clone(c.triggered)
+	c.triggered[index] = instruction
+
+	return c, true
+}
+
+// ends reports whether the message completes the instruction.
+func (c ChargePoint) ends(kept Instruction, message Message) bool {
+	return kept.Once ||
+		c.registrationStatus == types.RegistrationStatusAccepted ||
+		message.ConnectorId == nil &&
+			c.registrationStatus != types.RegistrationStatusPending
 }
 
 // without returns c without the oldest instruction that matches, and whether
@@ -180,6 +211,13 @@ func awaits(messageId string) func(Instruction) bool {
 // the message.
 func (c ChargePoint) instructed(message Message) bool {
 	return slices.ContainsFunc(c.triggered, func(kept Instruction) bool {
-		return kept.Accepted && kept.covers(message)
+		return kept.allows(message)
 	})
+}
+
+// allows reports whether the Charge Point accepted the instruction and may send
+// the message for it: no message of the same connector came yet.
+func (i Instruction) allows(message Message) bool {
+	return i.Accepted && i.covers(message) && (message.ConnectorId == nil ||
+		!slices.Contains(i.Done, *message.ConnectorId))
 }

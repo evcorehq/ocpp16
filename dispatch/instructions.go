@@ -180,7 +180,7 @@ func askedFor(call ocpp16j.Call) (chargepoint.Instruction, error) {
 	instruction := chargepoint.Instruction{
 		MessageId: call.UniqueId().String(),
 		Message:   chargepoint.Message{Action: "", ConnectorId: nil},
-		Once:      false, Accepted: false,
+		Once:      false, Accepted: false, Done: nil,
 	}
 
 	//nolint:exhaustive // Every other Action asks for no message.
