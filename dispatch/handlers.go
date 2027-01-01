@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
+	"slices"
 
 	"github.com/evcorehq/ocpp16/chargepoint"
 	"github.com/evcorehq/ocpp16/decider"
@@ -356,10 +358,13 @@ func endsWith(kept, values []types.MeterValue) bool {
 		return false
 	}
 
-	last, lastErr := json.Marshal(kept[len(kept)-len(values):])
-	again, againErr := json.Marshal(values)
-
-	return lastErr == nil && againErr == nil && bytes.Equal(last, again)
+	return slices.EqualFunc(
+		kept[len(kept)-len(values):], values,
+		func(last, again types.MeterValue) bool {
+			return last.Timestamp().Value().Equal(again.Timestamp().Value()) &&
+				reflect.DeepEqual(last.SampledValue(), again.SampledValue())
+		},
+	)
 }
 
 // handleStartTransaction starts a transaction (OCPP 1.6, section 4.8). The
