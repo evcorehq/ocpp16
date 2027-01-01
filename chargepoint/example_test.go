@@ -82,9 +82,9 @@ func ExampleChargePoint_Boot() {
 	// ChargePointBooted 300
 }
 
-// A connector reports Charging, then a late StatusNotification.req with an
-// older timestamp reports Preparing. The older report gives an event, and
-// does not overwrite the newer one.
+// A connector reports Preparing and then Charging. The Charge Point set its
+// clock back in between, so the second report has an older timestamp. It still
+// counts, because reports arrive in order (section 4.9).
 func ExampleChargePoint_ReportStatus() {
 	const connector = 1
 
@@ -95,26 +95,26 @@ func ExampleChargePoint_ReportStatus() {
 		return
 	}
 
-	charging, err := types.NewDateTime("2026-12-21T10:05:00Z")
+	before, err := types.NewDateTime("2026-12-21T10:05:00Z")
 	if err != nil {
 		fmt.Println(err)
 
 		return
 	}
 
-	preparing, err := types.NewDateTime("2026-12-21T10:00:00Z")
+	after, err := types.NewDateTime("2026-12-21T10:00:00Z")
 	if err != nil {
 		fmt.Println(err)
 
 		return
 	}
 
-	newer, err := statusnotification.NewReq(statusnotification.ReqFields{
+	preparing, err := statusnotification.NewReq(statusnotification.ReqFields{
 		ConnectorId:     connectorId,
 		ErrorCode:       types.ChargePointErrorCodeNoError,
 		Info:            nil,
-		Status:          types.ChargePointStatusCharging,
-		Timestamp:       &charging,
+		Status:          types.ChargePointStatusPreparing,
+		Timestamp:       &before,
 		VendorId:        nil,
 		VendorErrorCode: nil,
 	})
@@ -124,12 +124,12 @@ func ExampleChargePoint_ReportStatus() {
 		return
 	}
 
-	older, err := statusnotification.NewReq(statusnotification.ReqFields{
+	charging, err := statusnotification.NewReq(statusnotification.ReqFields{
 		ConnectorId:     connectorId,
 		ErrorCode:       types.ChargePointErrorCodeNoError,
 		Info:            nil,
-		Status:          types.ChargePointStatusPreparing,
-		Timestamp:       &preparing,
+		Status:          types.ChargePointStatusCharging,
+		Timestamp:       &after,
 		VendorId:        nil,
 		VendorErrorCode: nil,
 	})
@@ -149,10 +149,10 @@ func ExampleChargePoint_ReportStatus() {
 	receivedAt := received.Value()
 
 	chargePoint, reported := chargepoint.New("CP001").
-		ReportStatus(newer, receivedAt)
+		ReportStatus(preparing, receivedAt)
 	fmt.Println(len(reported))
 
-	chargePoint, reported = chargePoint.ReportStatus(older, receivedAt)
+	chargePoint, reported = chargePoint.ReportStatus(charging, receivedAt)
 	fmt.Println(len(reported))
 
 	report, _ := chargePoint.Status(connectorId)
