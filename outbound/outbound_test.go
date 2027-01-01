@@ -554,7 +554,11 @@ func TestCheckCall_certificate(t *testing.T) {
 		"DER in hex":        {"3082", outbound.ErrInvalidRequest},
 		"a private key":     {key, outbound.ErrInvalidRequest},
 		"with a key":        {certificatePEM + key, outbound.ErrInvalidRequest},
-		"with a text last":  {certificatePEM + "x", outbound.ErrInvalidRequest},
+		"with a broken key first": {
+			strings.ReplaceAll(key, "MAA=", "?") + certificatePEM,
+			outbound.ErrInvalidRequest,
+		},
+		"with a text last": {certificatePEM + "x", outbound.ErrInvalidRequest},
 		"no ASN.1": {
 			strings.ReplaceAll(certificatePEM, "MAA=", "AAAA"),
 			outbound.ErrInvalidRequest,

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/asn1"
 	"encoding/pem"
+	"strings"
 
 	"github.com/evcorehq/ocpp16messages/certificatesigned"
 	"github.com/evcorehq/ocpp16messages/installcertificate"
@@ -14,6 +15,8 @@ import (
 const (
 	// certificateBlock is the type of a PEM block with a certificate.
 	certificateBlock = "CERTIFICATE"
+	// blockStart is the start of the first line of each PEM block.
+	blockStart = "-----BEGIN "
 	// noBytes is the length of an empty rest.
 	noBytes = 0
 )
@@ -67,17 +70,23 @@ func checkCertificate(field, text string) error {
 // other block. It reads no field of a certificate, because Go does not know
 // each curve that the spec allows. The Charge Point verifies them.
 func isPEM(text string) bool {
-	block, rest := pem.Decode([]byte(text))
-	if block == nil {
+	// pem.Decode skips a block that it cannot read, so each start must give a
+	// block.
+	starts := strings.Count(text, blockStart)
+	if starts == noBytes {
 		return false
 	}
 
-	for block != nil {
-		if block.Type != certificateBlock || !isSequence(block.Bytes) {
-			return false
-		}
+	rest := []byte(text)
+
+	for range starts {
+		var block *pem.Block
 
 		block, rest = pem.Decode(rest)
+		if block == nil || block.Type != certificateBlock ||
+			!isSequence(block.Bytes) {
+			return false
+		}
 	}
 
 	return len(bytes.TrimSpace(rest)) == noBytes
