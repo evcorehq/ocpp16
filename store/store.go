@@ -48,6 +48,16 @@ type Transactions interface {
 		chargePoint chargepoint.Identity,
 		transactionId types.Integer,
 	) (transaction.Transaction, error)
+	// Transactions returns the transactions of the Charge Point, the highest
+	// transactionId first, and no more than limit. It starts below the
+	// transactionId before, or with the highest one when before is nil. It may
+	// leave out the meter values.
+	Transactions(
+		ctx context.Context,
+		chargePoint chargepoint.Identity,
+		before *types.Integer,
+		limit int,
+	) ([]transaction.Transaction, error)
 	// SaveTransaction saves the transaction and its events in one atomic
 	// step.
 	SaveTransaction(

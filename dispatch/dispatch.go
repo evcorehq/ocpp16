@@ -44,7 +44,7 @@ type Store interface {
 
 // Config holds what a Dispatcher needs.
 type Config struct {
-	// Store loads and saves the aggregates and their events.
+	// Store loads and saves the aggregates and their events. It is required.
 	Store Store
 	// Decider gives the business answers of the CSMS. When it is nil, every
 	// business answer is the fallback of the spec.

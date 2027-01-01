@@ -219,6 +219,25 @@ func TestChargePoint_Sent(t *testing.T) {
 	}
 }
 
+// Outside Pending the Charge Point needs no instruction, so one is over with
+// its first message. It does not count in a later Pending (OCPP-J 1.6, errata
+// v1.0, item 3.8).
+func TestChargePoint_Sent_beforePending(t *testing.T) {
+	t.Parallel()
+
+	station, _ := chargepoint.New(identity).Trigger(told(false)).Accept(callId)
+
+	station, changed := station.Sent(heartbeat())
+	if !changed {
+		t.Error("the instruction is not over")
+	}
+
+	station = reboot(t, station, types.RegistrationStatusPending)
+	if station.MaySend(heartbeat()) {
+		t.Error("a pending Charge Point may send the message again")
+	}
+}
+
 // A trigger for one connector does not cover another one (section 5.17).
 func TestChargePoint_MaySend_connector(t *testing.T) {
 	t.Parallel()
