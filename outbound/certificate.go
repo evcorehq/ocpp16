@@ -3,6 +3,7 @@ package outbound
 import (
 	"bytes"
 	"encoding/asn1"
+	"encoding/base64"
 	"encoding/pem"
 	"strings"
 
@@ -44,7 +45,8 @@ func checkSecurityRequest(request any) error {
 // checkFirmware refuses a firmware that the Charge Point cannot get or verify.
 // The certificate and the signature are required, but their type allows an
 // empty string. The Charge Point verifies their content (Security Whitepaper,
-// L01.FR.04), so this checks only that the certificate is PEM encoded.
+// L01.FR.04), so this checks only that the certificate is PEM encoded, and the
+// signature base64 encoded.
 func checkFirmware(firmware types.FirmwareType) error {
 	switch {
 	case !isURI(firmware.Location()):
@@ -56,11 +58,21 @@ func checkFirmware(firmware types.FirmwareType) error {
 	case firmware.Signature() == "":
 		return invalid("firmware.signature must not be empty " +
 			"(Security Whitepaper, L01.FR.09)")
+	case !isBase64(firmware.Signature()):
+		return invalid("firmware.signature must be base64 encoded " +
+			"(Security Whitepaper, section 6.9)")
 	default:
 		return checkCertificate(
 			"firmware.signingCertificate", firmware.SigningCertificate(),
 		)
 	}
+}
+
+// isBase64 reports whether text is base64 encoded.
+func isBase64(text string) bool {
+	_, err := base64.StdEncoding.DecodeString(text)
+
+	return err == nil
 }
 
 // checkCertificate refuses a certificate that is not PEM encoded. field names
