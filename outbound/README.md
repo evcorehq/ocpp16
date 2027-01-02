@@ -32,9 +32,10 @@ same connection (OCPP-J 1.6, section 4.1.4). NewCall also refuses a charging
 profile that the Central System must not send, with [ErrInvalidRequest] (OCPP
 1.6, sections 3.13.1 and 5.16), and a SignedUpdateFirmware.req without a signing
 certificate or a signature. It refuses a certificate that is not PEM encoded too
-(Security Whitepaper, A00.FR.507), and a location without the scheme of a URI
-(OCPP 1.6, sections 6.25 and 6.55, and Security Whitepaper, sections 6.9 and
-6.14). It does not check the rest of the location.
+(Security Whitepaper, A00.FR.507), a signature that is not base64 encoded, and a
+location without the scheme of a URI (OCPP 1.6, sections 6.25 and 6.55, and
+Security Whitepaper, sections 6.9 and 6.14). It does not check the rest of the
+location.
 
 The CALLRESULT that answers the Call does not carry the Action (OCPP-J 1.6,
 section 4.2.2). The caller remembers the Action of each pending CALL, and

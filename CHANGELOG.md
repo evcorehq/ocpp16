@@ -21,6 +21,9 @@ with the section names of Conventional Changelog. The project follows
 
 ### Bug Fixes
 
+- `outbound.NewCall` and `outbound.CheckCall` refuse a SignedUpdateFirmware.req
+  whose signature is not base64 encoded (Security Whitepaper, section 6.9).
+  ([#76](https://github.com/evcorehq/ocpp16/issues/76))
 - `outbound.NewCall` and `outbound.CheckCall` refuse a location that does not
   begin with the scheme of a URI in GetDiagnostics.req, UpdateFirmware.req,
   GetLog.req and SignedUpdateFirmware.req (sections 6.25 and 6.55; Security

@@ -519,6 +519,8 @@ func TestCheckCall_firmware(t *testing.T) {
 		"L01.FR.11":  checkFirmware(t, "", signature),
 		"L01.FR.09":  checkFirmware(t, certificate, ""),
 		"A00.FR.507": checkFirmware(t, "3082", signature),
+		// "Base64 encoded firmware signature" (section 6.9).
+		"no base64": checkFirmware(t, certificate, "!!"),
 	} {
 		if !errors.Is(err, outbound.ErrInvalidRequest) {
 			t.Errorf("%s: got %v", rule, err)
